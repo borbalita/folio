@@ -313,6 +313,8 @@ export const api = {
   transcribeSpeech: (clip: Blob) =>
     http.post<{ text: string }>('/speech/transcribe', clip, { timeoutMs: 60_000 }),
 
+  createVoiceSession: () => http.post<PhoneSession>('/speech/voice-session'),
+
   getMessages: (threadId: string) => http.get<ThreadMessage[]>(`/threads/${threadId}/messages`),
 
   listInvoices: () => http.get<InvoiceRow[]>('/finance/invoices'),

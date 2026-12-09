@@ -70,6 +70,9 @@ class Settings(BaseSettings):
     openai_realtime_model: str = "gpt-realtime-2.1"
     # Chat dictation: one recorded clip per request.
     openai_transcribe_model: str = "gpt-transcribe"
+    # Conversation mode in the chats: Realtime only listens and reads answers aloud.
+    openai_voice_model: str = "gpt-realtime-2.1-mini"
+    voice_session_max_seconds: int = Field(default=600, gt=0)
     # Realtime audio is billed per minute, and the demo login is public.
     phone_call_max_seconds: int = Field(default=300, gt=0)
     phone_calls_per_hour: int = Field(default=10, gt=0)

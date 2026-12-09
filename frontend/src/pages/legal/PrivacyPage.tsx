@@ -67,6 +67,13 @@ export function PrivacyPage() {
             Borbfolio does not store the recording.
           </p>
           <p>
+            The demo account can also switch a chat to conversation mode: you talk, the
+            assistant answers in the chat as usual, and the answer is read out loud. While it is
+            on, the microphone stays open and your voice goes to OpenAI to be turned into text;
+            the answers go back to OpenAI to be spoken. Your spoken questions are saved in the
+            chat like typed ones; the audio is not stored by Borbfolio.
+          </p>
+          <p>
             Emails in my mailbox naturally contain the names and addresses of the people and
             companies who wrote to me. They are stored only so that I can search my own mail
             and keep track of my own invoices, and are never used for anything else.
@@ -120,7 +127,9 @@ export function PrivacyPage() {
               writes out what the persona says. That transcript is shown only on your screen;
               Borbfolio stores neither the audio nor the transcript. When you dictate in a
               chat, the recording passes through Borbfolio's server to OpenAI's transcription
-              service and is not kept by Borbfolio.
+              service and is not kept by Borbfolio. In conversation mode, your voice goes from
+              your browser to OpenAI's Realtime service, which transcribes it and reads the
+              chat's answers aloud.
             </li>
             <li>
               <span className="font-medium">TypeSafe</span>: sorts incoming emails into
