@@ -34,7 +34,7 @@ export function PrivacyPage() {
       <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 pt-4 pb-16 text-sm leading-relaxed sm:px-6">
         <div className="flex flex-col gap-1">
           <h1 className="font-heading text-2xl font-semibold tracking-tight">Privacy</h1>
-          <p className="text-muted-foreground">Last updated: 13 November 2026</p>
+          <p className="text-muted-foreground">Last updated: 9 December 2026</p>
         </div>
 
         <Section title="1. Controller">
@@ -59,6 +59,12 @@ export function PrivacyPage() {
             OpenAI for that call only (see section 5). Nothing from the call is stored by
             Borbfolio, so avoid sharing personal details in it. The doctor persona asks how
             you have been feeling; please don't share real health information with it.
+          </p>
+          <p>
+            Every chat has a microphone button for dictating a question. It asks for
+            microphone access only when you press it. The recording goes to OpenAI to be
+            turned into text, which lands in the message box for you to edit before sending.
+            Borbfolio does not store the recording.
           </p>
           <p>
             Emails in my mailbox naturally contain the names and addresses of the people and
@@ -111,8 +117,10 @@ export function PrivacyPage() {
               in the news chat may also go to OpenAI's web search, to look up details the
               newsletters lack. On the Phone page, your voice is sent from your browser
               straight to OpenAI's Realtime service during a call, which answers out loud and
-              transcribes both sides. The transcript is shown only on your screen; Borbfolio
-              stores neither the audio nor the transcript.
+              writes out what the persona says. That transcript is shown only on your screen;
+              Borbfolio stores neither the audio nor the transcript. When you dictate in a
+              chat, the recording passes through Borbfolio's server to OpenAI's transcription
+              service and is not kept by Borbfolio.
             </li>
             <li>
               <span className="font-medium">TypeSafe</span>: sorts incoming emails into

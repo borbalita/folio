@@ -8,6 +8,7 @@
 
 - 2026-11-13: in chat, the owner asked for a phone agent: pick a persona (doctor, AI-job interviewer, friend) and talk to it like a phone call. They chose: voice in the browser (not a real phone number, not text); the owner and demo visitors can call; nothing is stored after hang-up. Approach A (browser talks to OpenAI Realtime over WebRTC with a short-lived key from the backend) chosen over a backend audio relay and over speech-to-text → LLM → text-to-speech. Design approved; the owner asked to build it as one PR.
 - 2026-11-13 (later): the owner asked for the doctor and interviewer personas (001/02). Approved in chat: Dr. Lee (GP check-in; never diagnoses or prescribes; points to 112 for urgent signs), Alex (AI Engineer screening at a made-up startup), a per-persona cap with 10 minutes for the interviewer, and a privacy note not to share real health details. Separate PR.
+- 2026-12-09: the owner asked for the newest models and dropped input transcription. Realtime moved from `gpt-realtime-mini` (shuts down 2027-01-20) to `gpt-realtime-2.1`; `gpt-4o-mini-transcribe` (shuts down 2027-02-26) removed, so the call transcript shows only the persona.
 
 ## Problem
 
@@ -50,7 +51,7 @@ browser: getUserMedia ─► RTCPeerConnection ─SDP─► api.openai.com/v1/re
 ```
 
 - **Backend** `app/phone/`: `personas.py` (id, name, voice, available, prompt file), `friend.md`, `session.py` (build session config, call OpenAI, hourly limit). Route `POST /phone/session` in `app/api/phone.py`: 403 for users other than the owner and demo user, 404 for an unknown or unavailable persona, 429 over the hourly limit. `GET /phone/personas` lists personas for the picker.
-- **Session config:** model `openai_realtime_model` (default `gpt-realtime-mini`), the persona voice, instructions, input transcription on (`gpt-4o-mini-transcribe`) so the user's words show in the transcript, server voice activity detection.
+- **Session config:** model `openai_realtime_model` (default `gpt-realtime-2.1`), the persona voice, instructions, server voice activity detection. No input transcription: the model hears the audio itself, so the transcript shows only the persona's side.
 - **Frontend** `pages/phone/`: `PhonePage` (persona list), `CallScreen` (ringing → connecting → in call → ended), `useRealtimeCall` (native WebRTC; sends `response.create` on connect so the friend speaks first; hangs up at `maxSeconds`). Mute and hang up buttons. No new dependency.
 - **Failure modes:** mic permission denied → a clear message and back to the list; OpenAI or limit error → the API error text; connection drops → the call ends.
 - **Privacy:** the privacy page says voice and transcripts go to OpenAI during a call and nothing is stored.

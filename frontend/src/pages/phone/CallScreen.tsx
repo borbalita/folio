@@ -92,11 +92,9 @@ export function CallScreen({ persona, onClose }: { persona: PhonePersona; onClos
           aria-label="Transcript"
         >
           {call.lines.map((line) => (
-            <p key={line.id} className={line.speaker === 'you' ? 'text-right' : undefined}>
-              <span className="font-semibold">{line.speaker === 'you' ? 'You' : persona.name}: </span>
-              <span className={line.text ? undefined : 'text-muted-foreground'}>
-                {line.text || '…'}
-              </span>
+            <p key={line.id}>
+              <span className="font-semibold">{persona.name}: </span>
+              {line.text}
             </p>
           ))}
           <div ref={transcriptEnd} />

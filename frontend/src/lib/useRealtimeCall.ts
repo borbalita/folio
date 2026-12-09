@@ -11,8 +11,6 @@ export type EndReason = 'hangup' | 'timeout' | 'dropped' | 'error'
 export interface TranscriptLine {
   /** The Realtime conversation item id. */
   id: string
-  speaker: 'you' | 'them'
-  /** Empty while the words are still being transcribed. */
   text: string
 }
 
@@ -24,8 +22,6 @@ interface Connection {
 
 /** The Realtime server events this page reads; everything else is ignored. */
 type ServerEvent =
-  | { type: 'input_audio_buffer.committed'; item_id: string }
-  | { type: 'conversation.item.input_audio_transcription.completed'; item_id: string; transcript: string }
   | { type: 'response.output_audio_transcript.delta'; item_id: string; delta: string }
   | { type: 'error'; error: { message: string } }
 
@@ -45,17 +41,12 @@ function describeStartError(caught: unknown): string {
   return "The call couldn't connect. Try again in a moment."
 }
 
-function upsertLine(
-  lines: TranscriptLine[],
-  id: string,
-  speaker: TranscriptLine['speaker'],
-  update: (text: string) => string,
-): TranscriptLine[] {
+function appendToLine(lines: TranscriptLine[], id: string, delta: string): TranscriptLine[] {
   const index = lines.findIndex((line) => line.id === id)
   if (index === -1) {
-    return [...lines, { id, speaker, text: update('') }]
+    return [...lines, { id, text: delta }]
   }
-  return lines.map((line, i) => (i === index ? { ...line, text: update(line.text) } : line))
+  return lines.map((line, i) => (i === index ? { ...line, text: line.text + delta } : line))
 }
 
 /** One voice call with a persona: the browser talks to OpenAI Realtime over WebRTC. */
@@ -89,19 +80,9 @@ export function useRealtimeCall() {
   const handleEvent = useCallback(
     (event: ServerEvent) => {
       switch (event.type) {
-        case 'input_audio_buffer.committed':
-          // Reserves the user's place in the transcript; their words arrive after the reply starts.
-          setLines((previous) => upsertLine(previous, event.item_id, 'you', (text) => text))
-          break
-        case 'conversation.item.input_audio_transcription.completed':
-          setLines((previous) =>
-            upsertLine(previous, event.item_id, 'you', () => event.transcript.trim()),
-          )
-          break
+        // Only the persona's side is written out; the caller's audio is not transcribed.
         case 'response.output_audio_transcript.delta':
-          setLines((previous) =>
-            upsertLine(previous, event.item_id, 'them', (text) => text + event.delta),
-          )
+          setLines((previous) => appendToLine(previous, event.item_id, event.delta))
           break
         case 'error':
           setError(event.error.message)

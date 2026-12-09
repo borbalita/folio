@@ -63,7 +63,6 @@ def session_config(persona: Persona) -> dict[str, Any]:
         "instructions": persona.instructions(),
         "audio": {
             "input": {
-                "transcription": {"model": settings.openai_realtime_transcribe_model},
                 "turn_detection": {"type": "server_vad"},
             },
             "output": {"voice": persona.voice},
