@@ -310,6 +310,9 @@ export const api = {
   createPhoneSession: (persona: string) =>
     http.post<PhoneSession>('/phone/session', { persona }),
 
+  transcribeSpeech: (clip: Blob) =>
+    http.post<{ text: string }>('/speech/transcribe', clip, { timeoutMs: 60_000 }),
+
   getMessages: (threadId: string) => http.get<ThreadMessage[]>(`/threads/${threadId}/messages`),
 
   listInvoices: () => http.get<InvoiceRow[]>('/finance/invoices'),

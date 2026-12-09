@@ -23,7 +23,7 @@ def test_every_persona_can_be_called() -> None:
     ("persona_id", "keyword"),
     [("friend", "friend"), ("doctor", "doctor"), ("interviewer", "interview")],
 )
-def test_each_session_has_its_own_prompt_voice_and_transcription(
+def test_each_session_has_its_own_prompt_and_voice(
     persona_id: str, keyword: str
 ) -> None:
     persona = persona_by_id(persona_id)
@@ -36,10 +36,8 @@ def test_each_session_has_its_own_prompt_voice_and_transcription(
     assert config["instructions"] == persona.instructions()
     assert keyword in config["instructions"].lower()
     assert config["audio"]["output"]["voice"] == persona.voice
-    assert (
-        config["audio"]["input"]["transcription"]["model"]
-        == settings.openai_realtime_transcribe_model
-    )
+    # The model hears the audio itself; nothing transcribes the caller's side.
+    assert "transcription" not in config["audio"]["input"]
 
 
 def test_voices_differ_between_personas() -> None:

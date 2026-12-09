@@ -34,8 +34,10 @@ async function request<T>(method: string, path: string, options: RequestOptions 
   if (token) {
     headers['Authorization'] = `Bearer ${token}`
   }
+  // A Blob (e.g. a recorded clip) goes as raw bytes with its own type; anything else as JSON.
+  const isBlob = body instanceof Blob
   if (body !== undefined) {
-    headers['Content-Type'] = 'application/json'
+    headers['Content-Type'] = isBlob ? body.type : 'application/json'
   }
 
   const timeoutSignal = AbortSignal.timeout(timeoutMs)
@@ -46,7 +48,7 @@ async function request<T>(method: string, path: string, options: RequestOptions 
     response = await fetch(`${env.apiBaseUrl}${path}`, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: isBlob ? body : body !== undefined ? JSON.stringify(body) : undefined,
       signal: combinedSignal,
     })
   } catch {

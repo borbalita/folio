@@ -1,7 +1,9 @@
+import { LoaderCircle, Mic, Square } from 'lucide-react'
 import { type FormEvent, type KeyboardEvent, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
+import { useDictation } from '@/lib/useDictation'
 
 interface ChatInputProps {
   disabled: boolean
@@ -11,6 +13,11 @@ interface ChatInputProps {
 
 export function ChatInput({ disabled, placeholder, onSend }: ChatInputProps) {
   const [input, setInput] = useState('')
+  const dictation = useDictation((text) => {
+    setInput((previous) => (previous.trim() ? `${previous.trimEnd()} ${text}` : text))
+  })
+  const recording = dictation.status === 'recording'
+  const transcribing = dictation.status === 'transcribing'
 
   function submit() {
     const text = input.trim()
@@ -45,10 +52,32 @@ export function ChatInput({ disabled, placeholder, onSend }: ChatInputProps) {
           rows={2}
           className="min-h-10 resize-none"
         />
-        <Button type="submit" disabled={disabled || input.trim() === ''}>
+        <Button
+          type="button"
+          variant={recording ? 'destructive' : 'outline'}
+          size="icon"
+          disabled={disabled || transcribing}
+          onClick={recording ? dictation.stop : () => void dictation.start()}
+          aria-label={recording ? 'Stop dictating' : transcribing ? 'Transcribing' : 'Dictate'}
+          title={recording ? 'Stop dictating' : 'Dictate'}
+        >
+          {transcribing ? (
+            <LoaderCircle className="animate-spin motion-reduce:animate-none" />
+          ) : recording ? (
+            <Square />
+          ) : (
+            <Mic />
+          )}
+        </Button>
+        <Button type="submit" disabled={disabled || recording || transcribing || input.trim() === ''}>
           Send
         </Button>
       </div>
+      {dictation.error ? (
+        <p className="mx-auto mt-2 max-w-2xl text-sm text-destructive" role="alert">
+          {dictation.error}
+        </p>
+      ) : null}
     </form>
   )
 }

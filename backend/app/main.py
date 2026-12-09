@@ -18,6 +18,7 @@ from app.api.demo import router as demo_router
 from app.api.finance import router as finance_router
 from app.api.news import router as news_router
 from app.api.phone import router as phone_router
+from app.api.speech import router as speech_router
 from app.auth.dependencies import CurrentUser, get_current_user
 from app.auth.email_access import agents_for
 from app.config import settings
@@ -68,6 +69,7 @@ app.include_router(finance_router)
 app.include_router(demo_router)
 app.include_router(news_router)
 app.include_router(phone_router)
+app.include_router(speech_router)
 app.state.phone_call_limiter = CallLimiter(per_hour=settings.phone_calls_per_hour)
 
 
