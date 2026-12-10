@@ -9,16 +9,16 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
-import { api, type Trip, type TripInput } from '@/lib/api'
-import { formatMoney } from '@/lib/expenses'
+import { api, type Trip, type TripInput, type TripWithSpend } from '@/lib/api'
 import { formatIsoDay } from '@/lib/format'
 import { describeApiError } from '@/lib/http'
 import { TripForm } from './TripForm'
+import { TripExpenses, TripSpend } from './TripSpend'
 
 interface Props {
   open: boolean
   onOpenChange: (open: boolean) => void
-  trips: Trip[]
+  trips: TripWithSpend[]
   /** Called after any trip change; the server reclassifies the trip's date range. */
   onChanged: () => Promise<void>
 }
@@ -27,6 +27,7 @@ export function TripsDialog({ open, onOpenChange, trips, onChanged }: Props) {
   const [editing, setEditing] = useState<Trip | 'new' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<string | null>(null)
+  const [expanded, setExpanded] = useState<string | null>(null)
 
   async function save(input: TripInput) {
     if (editing === 'new') {
@@ -83,12 +84,21 @@ export function TripsDialog({ open, onOpenChange, trips, onChanged }: Props) {
             <ul className="flex flex-col divide-y">
               {trips.map((trip) => (
                 <li key={trip.id} className="flex items-start justify-between gap-2 py-2">
-                  <div className="min-w-0">
-                    <div className="truncate font-medium">{trip.name}</div>
+                  <div className="min-w-0 flex-1">
+                    <button
+                      type="button"
+                      className="block max-w-full truncate text-left font-medium hover:underline"
+                      aria-expanded={expanded === trip.id}
+                      aria-label={`Show expenses of trip ${trip.name}`}
+                      onClick={() => setExpanded(expanded === trip.id ? null : trip.id)}
+                    >
+                      {trip.name}
+                    </button>
                     <div className="text-xs text-muted-foreground">
                       {formatIsoDay(trip.startDate)} – {formatIsoDay(trip.endDate)}
-                      {trip.budget ? ` · budget ${formatMoney(trip.budget)}` : ''}
                     </div>
+                    <TripSpend trip={trip} />
+                    {expanded === trip.id ? <TripExpenses tripId={trip.id} /> : null}
                   </div>
                   <div className="flex shrink-0 gap-1">
                     <Button

@@ -9,7 +9,7 @@ import {
   type ExpenseLabel,
   type ExpenseMonth,
   type ExpenseTab,
-  type Trip,
+  type TripWithSpend,
 } from '@/lib/api'
 import { type BarFilter, CATEGORIES, formatMoney, parseMonth, parseTab } from '@/lib/expenses'
 import { describeApiError } from '@/lib/http'
@@ -53,7 +53,7 @@ export function TransactionsPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [labels, setLabels] = useState<ExpenseLabel[]>([])
-  const [trips, setTrips] = useState<Trip[]>([])
+  const [trips, setTrips] = useState<TripWithSpend[]>([])
   const [barFilter, setBarFilter] = useState<BarFilter | null>(null)
   const [reviewOnly, setReviewOnly] = useState(false)
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set())

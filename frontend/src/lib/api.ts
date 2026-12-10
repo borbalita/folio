@@ -291,6 +291,11 @@ export interface Trip {
 
 export type TripInput = Omit<Trip, 'id'>
 
+export interface TripWithSpend extends Trip {
+  /** Positive decimal string: the trip's linked expenses, money moves left out. */
+  spent: string
+}
+
 export interface BankSyncCounts {
   accounts: number
   fetched: number
@@ -418,7 +423,9 @@ export const api = {
 
   createLabel: (name: string) => http.post<ExpenseLabel>('/finance/labels', { name }),
 
-  listTrips: () => http.get<Trip[]>('/finance/trips'),
+  listTrips: () => http.get<TripWithSpend[]>('/finance/trips'),
+
+  listTripExpenses: (id: string) => http.get<Expense[]>(`/finance/trips/${id}/expenses`),
 
   createTrip: (trip: TripInput) => http.post<Trip>('/finance/trips', trip),
 

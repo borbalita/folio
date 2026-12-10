@@ -35,7 +35,7 @@ def test_expense_routes_are_owner_only(
     monkeypatch.setattr(settings, "finance_owner_user_id", uuid.uuid4())
     for name in (
         "list_month", "correct", "list_labels", "create_label",
-        "list_trips", "create_trip", "update_trip", "delete_trip",
+        "list_trips", "trip_expenses", "create_trip", "update_trip", "delete_trip",
     ):
         record(monkeypatch, name)
 
@@ -45,6 +45,7 @@ def test_expense_routes_are_owner_only(
         authed_client.get("/finance/labels"),
         authed_client.post("/finance/labels", json={"name": "bakery"}),
         authed_client.get("/finance/trips"),
+        authed_client.get(f"/finance/trips/{TRIP}/expenses"),
         authed_client.post(
             "/finance/trips",
             json={"name": "Lisbon", "startDate": "2026-08-03", "endDate": "2026-08-10"},
@@ -53,7 +54,7 @@ def test_expense_routes_are_owner_only(
         authed_client.delete(f"/finance/trips/{TRIP}"),
     ]
 
-    assert [r.status_code for r in responses] == [403] * 8
+    assert [r.status_code for r in responses] == [403] * 9
 
 
 def test_get_expenses_passes_month_and_tab(
@@ -187,4 +188,13 @@ def test_delete_trip(authed_client: TestClient, monkeypatch: pytest.MonkeyPatch)
     calls = record(monkeypatch, "delete_trip")
 
     assert authed_client.delete(f"/finance/trips/{TRIP}").status_code == 204
+    assert calls == [((TEST_USER_ID, TRIP), {})]
+
+
+def test_trip_expenses_passes_trip(
+    authed_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = record(monkeypatch, "trip_expenses", [])
+
+    assert authed_client.get(f"/finance/trips/{TRIP}/expenses").status_code == 200
     assert calls == [((TEST_USER_ID, TRIP), {})]

@@ -11,6 +11,7 @@ from sqlalchemy.dialects import postgresql
 
 from app.database import expenses
 from app.database.models.finance.transaction import Transaction
+from app.database.models.finance.trip import Trip
 from app.finance import classifier
 from app.finance.classifier import UNCATEGORIZED, Context, ExpenseGuess, Proposal
 
@@ -236,3 +237,42 @@ def test_backfill_pages_until_empty(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert expenses.backfill(USER) == 3
     assert afters == [None, first, second]
+
+
+def test_trip_spend_query_excludes_not_spending() -> None:
+    text = sql(expenses.trip_spend_query(USER))
+
+    assert "transactions.trip_id IS NOT NULL" in text
+    assert "transactions.category IS DISTINCT FROM 'not_spending'" in text
+    assert "transactions.amount < 0" in text
+    assert f"bank_connections.user_id = '{USER}'" in text
+    assert "GROUP BY transactions.trip_id" in text
+
+
+def trip_row(budget: str | None) -> Trip:
+    return Trip(
+        id=uuid.uuid4(),
+        user_id=USER,
+        name="Lisbon",
+        start_date=date(2026, 8, 3),
+        end_date=date(2026, 8, 10),
+        budget=None if budget is None else Decimal(budget),
+    )
+
+
+def test_with_spend_adds_totals() -> None:
+    trip = trip_row("1200.00")
+
+    [listed] = expenses.with_spend([trip], {trip.id: Decimal("840.50")})
+
+    assert listed["spent"] == "840.50"
+    assert listed["budget"] == "1200.00"
+
+
+def test_trip_without_budget_has_spend_and_no_budget() -> None:
+    trip = trip_row(None)
+
+    [listed] = expenses.with_spend([trip], {})
+
+    assert listed["spent"] == "0.00"
+    assert listed["budget"] is None

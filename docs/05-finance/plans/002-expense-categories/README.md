@@ -2,7 +2,7 @@
 
 - Created: 2026-12-09
 - Status: In progress
-- Current stage: tasks 01, 03 and 04 done; 02 built, two manual checks open; 05 next
+- Current stage: tasks 01, 03, 04 and 05 done; 02 built, two manual checks open (owner skim after backfill on prod, Enable Banking terms)
 
 ## Approval state
 
@@ -99,4 +99,4 @@ Transactions page
 - [ ] [02 — LLM classifier and backfill](tasks/02-llm-classifier.md)
 - [x] [03 — Expenses page: tabs, month, charts](tasks/03-expenses-page.md)
 - [x] [04 — Drag-select and bulk edit](tasks/04-bulk-edit.md)
-- [ ] [05 — Trip budget](tasks/05-trip-budget.md)
+- [x] [05 — Trip budget](tasks/05-trip-budget.md)

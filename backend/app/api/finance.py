@@ -435,6 +435,14 @@ async def list_trips(
     return await asyncio.to_thread(expenses.list_trips, user.id)
 
 
+@router.get("/trips/{trip_id}/expenses")
+async def trip_expenses(
+    trip_id: uuid.UUID,
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+) -> list[dict[str, Any]]:
+    return await asyncio.to_thread(expenses.trip_expenses, user.id, trip_id)
+
+
 @router.post("/trips")
 async def create_trip(
     body: NewTrip,

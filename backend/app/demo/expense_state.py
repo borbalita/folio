@@ -9,6 +9,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 from datetime import date, timedelta
+from decimal import Decimal
 
 from app.database.bank_connections import DEMO_BANKS
 from app.database.models.finance.label import Label, TransactionLabel
@@ -71,6 +72,8 @@ def demo_trip(user_id: uuid.UUID, today: date) -> Trip:
         name=TRIP_NAME,
         start_date=today - timedelta(days=TRIP_START_DAYS_AGO),
         end_date=today - timedelta(days=TRIP_END_DAYS_AGO),
+        # Below the trip's spend, so the trips dialog shows the over-budget color.
+        budget=Decimal("500.00"),
     )
 
 

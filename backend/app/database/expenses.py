@@ -9,7 +9,7 @@ from decimal import Decimal
 from typing import Any, Literal
 
 from fastapi import HTTPException, status
-from sqlalchemy import ColumnElement, Select, and_, delete, or_, select, update
+from sqlalchemy import ColumnElement, Select, and_, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -431,12 +431,46 @@ def _owned_trip(session: Session, user_id: uuid.UUID, trip_id: uuid.UUID) -> Tri
     return trip
 
 
+def trip_spend_query(user_id: uuid.UUID) -> Select:
+    """Spend per trip: its linked debits as positive totals, money moves left out."""
+    return (
+        select(Transaction.trip_id, -func.sum(Transaction.amount))
+        .join(BankAccount, Transaction.account_id == BankAccount.id)
+        .join(BankConnection, BankAccount.connection_id == BankConnection.id)
+        .where(
+            BankConnection.user_id == user_id,
+            Transaction.amount < 0,
+            Transaction.trip_id.is_not(None),
+            Transaction.category.is_distinct_from("not_spending"),
+        )
+        .group_by(Transaction.trip_id)
+    )
+
+
+def with_spend(trips: list[Trip], spend: dict[uuid.UUID, Decimal]) -> list[dict[str, Any]]:
+    return [
+        {**_trip(trip), "spent": str(spend.get(trip.id, Decimal("0.00")))} for trip in trips
+    ]
+
+
 def list_trips(user_id: uuid.UUID) -> list[dict[str, Any]]:
     with get_session() as session:
         trips = session.scalars(
             select(Trip).where(Trip.user_id == user_id).order_by(Trip.start_date.desc())
         ).all()
-    return [_trip(trip) for trip in trips]
+        spend = dict(session.execute(trip_spend_query(user_id)).tuples().all())
+    return with_spend(list(trips), spend)
+
+
+def trip_expenses(user_id: uuid.UUID, trip_id: uuid.UUID) -> list[dict[str, Any]]:
+    with get_session() as session:
+        _owned_trip(session, user_id, trip_id)
+        return _rows(
+            session,
+            _users_debits(user_id)
+            .where(Transaction.trip_id == trip_id)
+            .order_by(Transaction.booking_date.desc()),
+        )
 
 
 def create_trip(user_id: uuid.UUID, fields: dict[str, Any]) -> dict[str, Any]:
