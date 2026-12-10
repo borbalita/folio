@@ -25,4 +25,21 @@ The Transactions page shows one month of expenses at a time, split into Personal
 002/01. Works without 02 (demo data is pre-classified).
 
 ## Notes
-- Implementation plan: not written yet.
+- Implementation plan: [03-expenses-page.plan.md](03-expenses-page.plan.md)
+
+## Verified
+
+2026-12-10, as the demo user on the local app (worktree backend :8000, frontend :5173, test project).
+
+- Opens on the current month (December 2026), Personal tab, total €1,476.53, "By category" and "By label" charts. Pass.
+- ‹ loads November 2026 and the URL becomes `?month=2026-11&tab=personal`. Pass.
+- Work tab (November): only Nordhafen Hosting (Work, label software, badge You) and the per-label chart; no category chart. Pass.
+- Buchhandlung Seitenwind set from Shopping to Work: gone from Personal (total €1,392.71), listed under Work with badge You. Pass.
+- Typed new label "books" on that row: created, shown as a chip and in the "By label" chart. Pass.
+- Needs review (1) in November lists only the €37.50 Mary payment; after setting its category the filter shows 0 rows and the count is 0. Pass.
+- Trip "Hamburg" added for 5–7 December: Hausverwaltung Kranich and Kaya Brandt now read Vacation with "Trip: Hamburg"; the Mary payment on 5 December stays Rule (rules win over trips). Pass.
+- `pnpm exec tsc -b --noEmit` and `pnpm lint`: pass.
+
+Demo data reset afterwards with `uv run python -m app.demo.reset`. The sidebar entry and route still say Transactions; the page heading reads Expenses.
+
+PR: not opened yet.
