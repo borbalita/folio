@@ -1,6 +1,6 @@
 import type { UIMessage } from 'ai'
 
-import type { ThreadMessage } from '@/lib/api'
+import type { MemoryAgent, ThreadMessage } from '@/lib/api'
 
 export type CitationData = {
   chunkId: string
@@ -66,9 +66,29 @@ export type FinanceCardData = {
   ids: string[]
 }
 
+/** A memory the turn saved, changed or removed. */
+export type MemoryChangeData = {
+  action: 'saved' | 'updated' | 'removed'
+  memoryId: string
+  content: string
+  agent: MemoryAgent | null
+}
+
+/** A memory the agent offers to save; nothing is stored until the owner clicks Save. */
+export type MemorySuggestionData = {
+  content: string
+  agent: MemoryAgent | null
+}
+
 export type CopilotUIMessage = UIMessage<
   unknown,
-  { citation: CitationData; status: StatusData; 'finance-card': FinanceCardData }
+  {
+    citation: CitationData
+    status: StatusData
+    'finance-card': FinanceCardData
+    memory: MemoryChangeData
+    'memory-suggestion': MemorySuggestionData
+  }
 >
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -97,6 +117,26 @@ function isFinanceCardData(value: unknown): value is FinanceCardData {
   )
 }
 
+const MEMORY_AGENTS: unknown[] = ['documents', 'email', 'news', 'finance']
+
+function isMemoryAgent(value: unknown): value is MemoryAgent | null {
+  return value === null || MEMORY_AGENTS.includes(value)
+}
+
+function isMemoryChangeData(value: unknown): value is MemoryChangeData {
+  return (
+    isRecord(value) &&
+    (value.action === 'saved' || value.action === 'updated' || value.action === 'removed') &&
+    typeof value.memoryId === 'string' &&
+    typeof value.content === 'string' &&
+    isMemoryAgent(value.agent)
+  )
+}
+
+function isMemorySuggestionData(value: unknown): value is MemorySuggestionData {
+  return isRecord(value) && typeof value.content === 'string' && isMemoryAgent(value.agent)
+}
+
 function messagePartsFromMessage(message: unknown): CopilotUIMessage['parts'] {
   if (!isRecord(message)) {
     return [{ type: 'text', text: '' }]
@@ -114,6 +154,16 @@ function messagePartsFromMessage(message: unknown): CopilotUIMessage['parts'] {
       }
       if (isRecord(part) && part.type === 'data-finance-card' && isFinanceCardData(part.data)) {
         kept.push({ type: 'data-finance-card', data: part.data })
+      }
+      if (isRecord(part) && part.type === 'data-memory' && isMemoryChangeData(part.data)) {
+        kept.push({ type: 'data-memory', data: part.data })
+      }
+      if (
+        isRecord(part) &&
+        part.type === 'data-memory-suggestion' &&
+        isMemorySuggestionData(part.data)
+      ) {
+        kept.push({ type: 'data-memory-suggestion', data: part.data })
       }
     }
     if (kept.length > 0) {
@@ -167,6 +217,16 @@ export function citationsOf(message: CopilotUIMessage): CitationData[] {
 export function financeCardsOf(message: CopilotUIMessage): FinanceCardData[] {
   return message.parts
     .filter((part) => part.type === 'data-finance-card')
+    .map((part) => part.data)
+}
+
+export function memoryChangesOf(message: CopilotUIMessage): MemoryChangeData[] {
+  return message.parts.filter((part) => part.type === 'data-memory').map((part) => part.data)
+}
+
+export function memorySuggestionsOf(message: CopilotUIMessage): MemorySuggestionData[] {
+  return message.parts
+    .filter((part) => part.type === 'data-memory-suggestion')
     .map((part) => part.data)
 }
 

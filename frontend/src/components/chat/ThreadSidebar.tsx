@@ -2,6 +2,7 @@ import { Link, NavLink } from 'react-router-dom'
 import { ChevronLeft, Plus } from 'lucide-react'
 
 import { AgentIcon } from '@/components/AgentIcon'
+import { MemoriesLink } from '@/components/MemoriesLink'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -78,11 +79,14 @@ export function ThreadSidebar({
         </nav>
       </ScrollArea>
 
-      <div className="flex gap-2 border-t border-sidebar-border p-3">
-        <Button variant="outline" className="flex-1" onClick={onSignOut}>
-          Sign out
-        </Button>
-        <ThemeToggle />
+      <div className="flex flex-col gap-2 border-t border-sidebar-border p-3">
+        <MemoriesLink />
+        <div className="flex gap-2">
+          <Button variant="outline" className="flex-1" onClick={onSignOut}>
+            Sign out
+          </Button>
+          <ThemeToggle />
+        </div>
       </div>
     </aside>
   )

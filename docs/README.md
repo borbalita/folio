@@ -42,7 +42,7 @@ Shared by all four chat agents: thread history sent to the model, and long-term 
 
 - [Plans](04-memory/plans/README.md)
 - [Sept 2026 draft spec](04-memory/spec.md) (superseded by plan 001)
-- `04-memory/overview.md` is written when that build is done.
+- [Overview](04-memory/overview.md)
 
 ## 05-finance
 

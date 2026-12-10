@@ -23,4 +23,4 @@ The owner sees memory changes in chat, saves suggestions with one click, and man
 02, 03.
 
 ## Notes
-- Implementation plan: not written yet.
+- Implementation plan: [04-memory-ui.plan.md](04-memory-ui.plan.md)
