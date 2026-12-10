@@ -19,7 +19,9 @@ from app.database.models.email.message import EmailMessage
 from app.database.models.email.news_item import NewsItem
 from app.database.models.email.story import NewsStory
 from app.database.models.finance.bank_connection import BankConnection
+from app.database.models.finance.label import Label
 from app.database.models.finance.transaction import Transaction
+from app.database.models.finance.trip import Trip
 from app.database.models.user import User
 from app.demo.accounts import ensure_demo_accounts
 from app.demo.base_state import build_base_state
@@ -56,6 +58,9 @@ def reset_demo(
     session.execute(
         delete(Transaction).where(Transaction.account_id.in_(accounts.account_ids))
     )
+    # Label links go with their transactions and labels through the cascades.
+    session.execute(delete(Label).where(Label.user_id == user_id))
+    session.execute(delete(Trip).where(Trip.user_id == user_id))
     # Connections that are no longer demo banks (the old single "Demo Bank") go, with
     # their accounts and transactions by cascade.
     session.execute(
@@ -68,7 +73,7 @@ def reset_demo(
             ChatThread.user_id == user_id, ChatThread.agent == "finance"
         )
     )
-    rows = build_base_state(today, accounts, to_address=email)
+    rows = build_base_state(today, accounts, user_id=user_id, to_address=email)
     # No relationships are mapped, so the unit of work doesn't know parents from
     # children; flushing one table at a time keeps the foreign keys satisfied.
     for group in rows.groups():

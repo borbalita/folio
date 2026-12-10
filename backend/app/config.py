@@ -66,6 +66,8 @@ class Settings(BaseSettings):
     # A cheap first look: is there an invoice to pay at all? Extraction runs only on a yes.
     invoice_check_model: str = "gpt-6-luna"
     invoice_check_reasoning_effort: ReasoningEffort | None = "none"
+    # Layer 4 of the expense classifier: debits no rule, trip or past correction covers.
+    expense_classifier_model: str = "gpt-6-luna"
     ai_newsletter_domains: Annotated[dict[str, str], NoDecode] = {}
     openai_realtime_model: str = "gpt-realtime-2.1"
     # Chat dictation: one recorded clip per request.

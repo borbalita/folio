@@ -60,8 +60,10 @@ def test_reset_deletes_only_the_demo_users_rows() -> None:
 
     reset.reset_demo(session, USER, email="demo@example.com", today=TODAY)
 
-    assert len(session.statements) == 6
-    lock, stories, emails, transactions, connections, threads = session.statements
+    assert len(session.statements) == 8
+    lock, stories, emails, transactions, labels, trips, connections, threads = (
+        session.statements
+    )
     # A second reset waits for the first, so two base states can't pile up.
     assert lock.startswith("SELECT mailboxes.id")
     assert f"mailboxes.id = '{ACCOUNTS.mailbox_id}'" in lock
@@ -78,6 +80,9 @@ def test_reset_deletes_only_the_demo_users_rows() -> None:
     assert "transactions.account_id IN" in transactions
     for account_id in ACCOUNTS.account_ids:
         assert f"'{account_id}'" in transactions
+    # Label links go with the transactions and labels through the cascades.
+    assert labels == f"DELETE FROM labels WHERE labels.user_id = '{USER}'"
+    assert trips == f"DELETE FROM trips WHERE trips.user_id = '{USER}'"
     # The old single "Demo Bank" goes, with its account and transactions by cascade.
     assert connections.startswith("DELETE FROM bank_connections")
     assert f"bank_connections.user_id = '{USER}'" in connections
@@ -102,7 +107,8 @@ def test_reset_writes_the_base_state_and_does_not_commit() -> None:
 
     assert counts["invoices"] == 9
     assert counts["mails"] == 40
-    assert 34 <= counts["transactions"] <= 40
+    # 34–40 everyday rows plus the six expense examples.
+    assert 40 <= counts["transactions"] <= 46
     assert len(session.added) > counts["invoices"] + counts["transactions"]
     assert session.commits == 0
 
@@ -196,6 +202,9 @@ def test_reset_flushes_parents_before_children() -> None:
         ["NewsItem"],
         ["EmailAttachment"],
         ["Invoice"],
+        ["Label"],
+        ["Trip"],
         ["Transaction"],
+        ["TransactionLabel"],
         ["InvoiceMatch"],
     ]
