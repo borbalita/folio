@@ -16,4 +16,4 @@ The frontend can list, create, edit and delete the current user's memories.
 02.
 
 ## Notes
-- Implementation plan: not written yet.
+- Implementation plan: [03-memory-api.plan.md](03-memory-api.plan.md).
