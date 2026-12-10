@@ -8,6 +8,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from pydantic_ai import Agent
+from pydantic_ai.messages import ModelMessage
 
 from app.chat_model import chat_model
 from app.config import settings
@@ -43,8 +44,14 @@ def get_agent() -> Agent[FinanceAgentDeps, FinanceAnswer]:
     return agent
 
 
-async def run_finance_agent(prompt: str, deps: FinanceAgentDeps) -> FinanceTurnResult:
-    run = await get_agent().run(finance_prompt(prompt), deps=deps)
+async def run_finance_agent(
+    prompt: str,
+    deps: FinanceAgentDeps,
+    history: list[ModelMessage] | None = None,
+) -> FinanceTurnResult:
+    run = await get_agent().run(
+        finance_prompt(prompt), deps=deps, message_history=history
+    )
     usage = run.usage
     return FinanceTurnResult(
         answer=run.output,

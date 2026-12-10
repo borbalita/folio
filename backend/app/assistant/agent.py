@@ -8,6 +8,7 @@ from pathlib import Path
 from uuid import UUID
 
 from pydantic_ai import Agent, RunContext
+from pydantic_ai.messages import ModelMessage
 
 from app.assistant.deps import DocumentAgentDeps
 from app.assistant.outputs import AgentTurnResult, GroundedAnswer
@@ -82,9 +83,13 @@ async def read_surrounding_chunks(
     return await asyncio.to_thread(execute_read_surrounding_chunks, ctx.deps, chunk_id)
 
 
-async def run_agent(prompt: str, deps: DocumentAgentDeps) -> AgentTurnResult:
+async def run_agent(
+    prompt: str,
+    deps: DocumentAgentDeps,
+    history: list[ModelMessage] | None = None,
+) -> AgentTurnResult:
     agent = get_agent()
-    run = await agent.run(prompt, deps=deps)
+    run = await agent.run(prompt, deps=deps, message_history=history)
     usage = run.usage
     return AgentTurnResult(
         answer=run.output,

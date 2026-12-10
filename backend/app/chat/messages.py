@@ -28,29 +28,29 @@ class CreateThreadRequest(BaseModel):
     story_items: list[StoryItemRef] | None = Field(default=None, min_length=1, max_length=20)
 
 
+def message_text(message: dict[str, Any]) -> str:
+    """Plain text of one AI SDK UI message: its content, else its text parts."""
+    content = message.get("content")
+    if isinstance(content, str) and content.strip():
+        return content.strip()
+
+    parts = message.get("parts")
+    if not isinstance(parts, list):
+        return ""
+    texts: list[str] = []
+    for part in parts:
+        if isinstance(part, dict) and part.get("type") == "text":
+            text = part.get("text")
+            if isinstance(text, str) and text.strip():
+                texts.append(text.strip())
+    return "\n".join(texts)
+
+
 def extract_latest_user_text(messages: list[dict[str, Any]]) -> str:
     """Pull plain text from the last user message (AI SDK UI message shape)."""
     for message in reversed(messages):
-        if message.get("role") != "user":
-            continue
-
-        content = message.get("content")
-        if isinstance(content, str) and content.strip():
-            return content.strip()
-
-        parts = message.get("parts")
-        if isinstance(parts, list):
-            texts: list[str] = []
-            for part in parts:
-                if isinstance(part, dict) and part.get("type") == "text":
-                    text = part.get("text")
-                    if isinstance(text, str) and text.strip():
-                        texts.append(text.strip())
-            if texts:
-                return "\n".join(texts)
-
-        return ""
-
+        if message.get("role") == "user":
+            return message_text(message)
     return ""
 
 

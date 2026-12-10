@@ -23,4 +23,4 @@ Every agent sees the thread's recent turns, so follow-ups work, typed or spoken.
 None.
 
 ## Notes
-- Implementation plan: not written yet.
+- Implementation plan: [01-thread-history.plan.md](01-thread-history.plan.md)

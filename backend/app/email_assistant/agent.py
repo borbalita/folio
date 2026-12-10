@@ -8,6 +8,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from pydantic_ai import Agent
+from pydantic_ai.messages import ModelMessage
 
 from app.chat_model import chat_model
 from app.config import settings
@@ -40,8 +41,14 @@ def get_agent() -> Agent[EmailAgentDeps, EmailAnswer]:
     return agent
 
 
-async def run_email_agent(prompt: str, deps: EmailAgentDeps) -> EmailTurnResult:
-    run = await get_agent().run(email_prompt(prompt), deps=deps)
+async def run_email_agent(
+    prompt: str,
+    deps: EmailAgentDeps,
+    history: list[ModelMessage] | None = None,
+) -> EmailTurnResult:
+    run = await get_agent().run(
+        email_prompt(prompt), deps=deps, message_history=history
+    )
     usage = run.usage
     return EmailTurnResult(
         answer=run.output,

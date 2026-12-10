@@ -12,11 +12,13 @@ import structlog
 from langfuse import get_client, propagate_attributes
 from openai import APIError
 from pydantic_ai.exceptions import AgentRunError, ModelAPIError, UnexpectedModelBehavior
+from pydantic_ai.messages import ModelMessage
 
 from app.assistant.agent import LOOKING_THROUGH_FILINGS, run_agent
 from app.assistant.deps import DocumentAgentDeps
 from app.assistant.outputs import AgentTurnResult
 from app.auth.dependencies import CurrentUser
+from app.chat.history import load_history
 from app.chat.messages import (
     assistant_message_for_storage,
     extract_latest_user_text,
@@ -82,7 +84,9 @@ class _ChatAgent(ABC):
     ) -> Deps: ...
 
     @abstractmethod
-    async def run(self, user_text: str, deps: Deps) -> TurnResult: ...
+    async def run(
+        self, user_text: str, deps: Deps, history: list[ModelMessage]
+    ) -> TurnResult: ...
 
     @abstractmethod
     def validate(self, result: TurnResult, deps: Deps) -> None:
@@ -177,8 +181,10 @@ class _DocumentChatAgent(_CitingChatAgent):
             status_queue=status_queue,
         )
 
-    async def run(self, user_text: str, deps: Deps) -> TurnResult:
-        return await run_agent(user_text, deps)
+    async def run(
+        self, user_text: str, deps: Deps, history: list[ModelMessage]
+    ) -> TurnResult:
+        return await run_agent(user_text, deps, history)
 
     def passage_fields(self, passage: Any) -> dict[str, Any]:
         return {
@@ -217,8 +223,10 @@ class _EmailChatAgent(_CitingChatAgent):
             status_queue=status_queue,
         )
 
-    async def run(self, user_text: str, deps: Deps) -> TurnResult:
-        return await run_email_agent(user_text, deps)
+    async def run(
+        self, user_text: str, deps: Deps, history: list[ModelMessage]
+    ) -> TurnResult:
+        return await run_email_agent(user_text, deps, history)
 
     def passage_fields(self, passage: Any) -> dict[str, Any]:
         return {
@@ -261,8 +269,10 @@ class _NewsChatAgent(_CitingChatAgent):
             story_title=thread.get("title"),
         )
 
-    async def run(self, user_text: str, deps: Deps) -> TurnResult:
-        return await run_news_agent(user_text, deps)
+    async def run(
+        self, user_text: str, deps: Deps, history: list[ModelMessage]
+    ) -> TurnResult:
+        return await run_news_agent(user_text, deps, history)
 
     def validate(self, result: TurnResult, deps: Deps) -> None:
         answer = result.answer
@@ -354,11 +364,13 @@ class _FinanceChatAgent(_ChatAgent):
             status_queue=status_queue,
         )
 
-    async def run(self, user_text: str, deps: Deps) -> TurnResult:
+    async def run(
+        self, user_text: str, deps: Deps, history: list[ModelMessage]
+    ) -> TurnResult:
         deps.mailbox_ids = await asyncio.to_thread(
             mailboxes.invoice_mailbox_ids, deps.user_id
         )
-        return await run_finance_agent(user_text, deps)
+        return await run_finance_agent(user_text, deps, history)
 
     def validate(self, result: TurnResult, deps: Deps) -> None:
         # Unknown card ids are dropped in data_parts rather than failing the answer.
@@ -408,10 +420,11 @@ async def _run_then_close_queue(
     agent: _ChatAgent,
     user_text: str,
     deps: Deps,
+    history: list[ModelMessage],
     status_queue: asyncio.Queue[str | None],
 ) -> TurnResult:
     try:
-        return await agent.run(user_text, deps)
+        return await agent.run(user_text, deps, history)
     finally:
         await status_queue.put(None)
 
@@ -450,11 +463,13 @@ async def run_turn(
     ):
         status_queue: asyncio.Queue[str | None] = asyncio.Queue()
         deps = agent.new_deps(user, thread_id, status_queue, thread)
-        agent_task = asyncio.create_task(
-            _run_then_close_queue(agent, user_text, deps, status_queue)
-        )
 
         try:
+            # From the database, never the client's messages; read before this turn is saved.
+            history = await asyncio.to_thread(load_history, thread_id)
+            agent_task = asyncio.create_task(
+                _run_then_close_queue(agent, user_text, deps, history, status_queue)
+            )
             while True:
                 label = await status_queue.get()
                 if label is None:
@@ -490,7 +505,10 @@ async def run_turn(
             turn_span.update(
                 level="WARNING",
                 status_message=exc.code,
-                metadata={"grounding_failure_code": exc.code},
+                metadata={
+                    "grounding_failure_code": exc.code,
+                    "history_messages": len(history),
+                },
             )
             async for frame in iter_grounded_stream(canned, [], include_envelope=False):
                 yield frame
@@ -508,7 +526,12 @@ async def run_turn(
             return
 
         data_parts = agent.data_parts(result, deps)
-        turn_span.update(metadata=agent.turn_metadata(result, deps))
+        turn_span.update(
+            metadata={
+                **agent.turn_metadata(result, deps),
+                "history_messages": len(history),
+            }
+        )
         async for frame in iter_grounded_stream(
             result.answer.answer,
             data_parts,
