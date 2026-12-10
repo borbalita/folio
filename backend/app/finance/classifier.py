@@ -5,6 +5,7 @@ The database module loads the facts and writes the proposals.
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -135,6 +136,8 @@ def propose_all(debits: Iterable[Debit], ctx: Context) -> dict[uuid.UUID, Propos
 # --- layer 4: the model ------------------------------------------------------------
 
 MAX_EXAMPLES = 5
+# An IBAN as banks print it in payment text, with or without spaces.
+_IBAN_IN_TEXT = re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}\b")
 # Words too common in shop names to make two shops similar.
 _FILLER_WORDS = frozenset({"gmbh", "ag", "se", "sa", "kg", "co", "ltd", "und", "the", "de"})
 
@@ -184,7 +187,7 @@ def llm_prompt(debit: Debit, labels: Iterable[str], examples: Iterable[Correctio
     """What the model sees: no IBAN and no raw bank data."""
     lines = [
         f"Counterparty: {debit.counterparty_name or 'unknown'}",
-        f"Text: {debit.remittance}",
+        f"Text: {_IBAN_IN_TEXT.sub('[IBAN]', debit.remittance)}",
         f"Amount: {-debit.amount} {debit.currency}",
         f"Date: {debit.booking_date.isoformat()}",
         f"Account: {debit.account}",

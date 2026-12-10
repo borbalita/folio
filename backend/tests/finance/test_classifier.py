@@ -222,3 +222,12 @@ def test_model_categories_are_the_fixed_list() -> None:
     category = ExpenseGuess.model_fields["category"].annotation
 
     assert set(get_args(category)) == set(CATEGORIES)
+
+
+def test_prompt_masks_an_iban_in_the_payment_text() -> None:
+    row = replace(debit("Kanzlei Berg"), remittance="Rechnung 12 an DE89 3704 0044 0532 0130 00 danke")
+
+    prompt = llm_prompt(row, (), [])
+
+    assert "Rechnung 12 an [IBAN] danke" in prompt
+    assert "3704" not in prompt
