@@ -57,7 +57,7 @@ class Grounder:
     def validate(
         self, answer: _Answer, seen_ids: set[UUID], *, memory_changed: bool = False
     ) -> None:
-        """memory_changed: the turn saved, changed, removed or suggested a memory."""
+        """memory_changed: the turn saved, changed, removed, suggested or listed memories."""
         if answer.insufficient_evidence:
             if answer.citations:
                 raise GroundingError(
@@ -67,7 +67,8 @@ class Grounder:
             return
 
         if not answer.citations:
-            # Confirming a memory change needs no evidence; facts in the reply still do.
+            # Confirming a memory change or reading memories back needs no evidence;
+            # facts in the reply still do.
             if memory_changed:
                 return
             raise GroundingError(

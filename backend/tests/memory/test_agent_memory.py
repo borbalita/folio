@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import uuid
+from collections.abc import Callable
 from contextlib import ExitStack
 from unittest.mock import MagicMock
 
 import pytest
 from pydantic_ai import ModelResponse, ToolCallPart
-from pydantic_ai.messages import ModelMessage
+from pydantic_ai.messages import ModelMessage, ToolReturnPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from app.assistant import agent as documents
@@ -24,7 +25,13 @@ from tests.conftest import TEST_THREAD_ID, TEST_USER_ID
 from tests.memory.fakes import FakeMemories
 
 USER = CurrentUser(id=TEST_USER_ID, email="test@example.com")
-MEMORY_TOOLS = {"remember", "update_memory", "forget", "suggest_memory"}
+MEMORY_TOOLS = {
+    "remember",
+    "update_memory",
+    "forget",
+    "suggest_memory",
+    "list_memories",
+}
 
 AGENTS = {
     "documents": (
@@ -44,7 +51,10 @@ AGENTS = {
 
 
 def _turn(
-    monkeypatch: pytest.MonkeyPatch, name: str, table: FakeMemories
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
+    table: FakeMemories,
+    model: Callable[[list[ModelMessage], AgentInfo], ModelResponse] | None = None,
 ) -> list[AgentInfo]:
     get_agents, output = AGENTS[name]
     infos: list[AgentInfo] = []
@@ -75,7 +85,9 @@ def _turn(
     async def go() -> None:
         with ExitStack() as stack:
             for get_agent in get_agents:
-                stack.enter_context(get_agent().override(model=FunctionModel(respond)))
+                stack.enter_context(
+                    get_agent().override(model=FunctionModel(model or respond))
+                )
             async for _ in run_turn(
                 USER, TEST_THREAD_ID, [{"role": "user", "content": "hello"}]
             ):
@@ -125,6 +137,35 @@ def test_a_finance_turn_sees_both_newest_first(monkeypatch: pytest.MonkeyPatch) 
     (info,) = _turn(monkeypatch, "finance", table)
 
     assert f"{MEMORY_HEADER}\n{tagged}\n{shared}" in (info.instructions or "")
+
+
+def test_list_memories_returns_only_the_memories_for_this_agent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    table, shared, tagged = _shared_then_finance()
+    returns: dict[str, str] = {}
+
+    def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        results = [
+            part
+            for message in messages
+            for part in message.parts
+            if isinstance(part, ToolReturnPart)
+        ]
+        if not results:
+            return ModelResponse(parts=[ToolCallPart("list_memories", {})])
+        returns[name] = str(results[0].content)
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, output)])
+
+    for name in ("email", "finance"):
+        _, output = AGENTS[name]
+        _turn(monkeypatch, name, table, respond)
+
+    assert shared in returns["email"]
+    assert "My accountant is Anna" not in returns["email"]
+    assert f"{tagged}\n{shared}" in returns["finance"]
+    assert "Someone else's fact" not in returns["finance"]
+    assert len(table.rows) == 3
 
 
 @pytest.mark.parametrize("name", AGENTS)

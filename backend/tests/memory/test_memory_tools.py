@@ -371,3 +371,36 @@ def test_another_users_memory_is_not_found(table: FakeMemories, tool: str) -> No
     assert "not found" in reply.lower()
     assert table.contents(OTHER_USER) == ["Their fact"]
     assert deps.memory_changes == []
+
+
+def test_list_memories_returns_this_agents_memories_and_writes_nothing(
+    table: FakeMemories,
+) -> None:
+    older = table.add(TEST_USER_ID, "Answer in English")
+    newer = table.add(TEST_USER_ID, "My accountant is Anna", "finance")
+    deps = _deps()
+    deps.memories = [newer, older]
+
+    reply = _call(tools.list_memories, deps)
+
+    assert (
+        f"- [{newer.id}] My accountant is Anna\n- [{older.id}] Answer in English"
+        in reply
+    )
+    assert deps.listed_memories
+    assert deps.memory_changes == []
+    assert not deps.read_stored_content
+    assert table.contents(TEST_USER_ID) == [
+        "My accountant is Anna",
+        "Answer in English",
+    ]
+    assert deps.status_queue.get_nowait() == UPDATING_MEMORY
+
+
+def test_list_memories_says_when_there_are_none(table: FakeMemories) -> None:
+    deps = _deps()
+
+    reply = _call(tools.list_memories, deps)
+
+    assert "no memories" in reply.lower()
+    assert deps.listed_memories

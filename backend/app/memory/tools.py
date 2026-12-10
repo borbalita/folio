@@ -1,4 +1,4 @@
-"""remember, update_memory, forget and suggest_memory, shared by all four agents."""
+"""remember, update_memory, forget, suggest_memory and list_memories, shared by all four agents."""
 
 from __future__ import annotations
 
@@ -27,6 +27,8 @@ class MemoryDeps(Protocol):
     # data-memory and data-memory-suggestion parts, streamed and stored with the reply.
     memory_changes: list[dict[str, Any]]
     read_stored_content: bool
+    # list_memories ran: an uncited answer about the owner's memories passes grounding.
+    listed_memories: bool
 
 
 async def _status(deps: MemoryDeps) -> None:
@@ -140,16 +142,26 @@ async def suggest_memory(
     return "Suggested; the owner sees a card to save it."
 
 
+async def list_memories(ctx: RunContext[MemoryDeps]) -> str:
+    """List the owner's memories that you see, newest first. Call it when the owner asks what you remember about them."""
+    await _status(ctx.deps)
+    ctx.deps.listed_memories = True
+    if not ctx.deps.memories:
+        return "The owner has no memories saved for you."
+    return f"{MEMORY_HEADER}\n{_memory_lines(ctx.deps.memories)}"
+
+
+def _memory_lines(saved: list[Memory]) -> str:
+    return "\n".join(f"- [{memory.id}] {memory.content}" for memory in saved)
+
+
 def memory_instructions(ctx: RunContext[MemoryDeps]) -> str:
     if not ctx.deps.memories:
         return ""
-    lines = "\n".join(
-        f"- [{memory.id}] {memory.content}" for memory in ctx.deps.memories
-    )
-    return f"{MEMORY_HEADER}\n{lines}"
+    return f"{MEMORY_HEADER}\n{_memory_lines(ctx.deps.memories)}"
 
 
 def register_memory_tools(agent: Agent[Any, Any]) -> None:
-    for tool in (remember, update_memory, forget, suggest_memory):
+    for tool in (remember, update_memory, forget, suggest_memory, list_memories):
         agent.tool(tool)
     agent.instructions(memory_instructions)

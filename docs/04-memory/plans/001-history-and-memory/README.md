@@ -8,6 +8,7 @@
 ## Approval state
 
 - 2026-12-10: spec approved by the owner after review.
+- 2026-12-10: browser QA found "What do you remember about me?" refused by grounding, since an uncited answer passed only when the turn changed a memory. The owner chose a read-only `list_memories` tool on all four agents that also lets an uncited answer pass.
 - 2026-12-10: in chat, the owner asked for memory in folio and settled, one question at a time:
   - **Kind:** both thread history and long-term memory, refreshing the Sept draft.
   - **Writing:** explicit plus suggested. The agent saves when the owner asks or states a lasting preference; it may also propose a memory that the owner confirms with one click. Nothing is saved silently.
@@ -69,6 +70,7 @@ Non-goals: summarizing long threads; automatic extraction from every turn; embed
 | `update_memory(memory_id, content, agent=None)` | Changes one of the owner's memories. Same refusal rule and checks. |
 | `forget(memory_id)` | Deletes one of the owner's memories; unknown or foreign id → "not found". |
 | `suggest_memory(content, agent=None)` | Writes nothing. Adds a suggestion card to the reply. At most one per turn. |
+| `list_memories()` | Returns the memories this agent sees (shared plus tagged for it, newest first, as in the instructions block). Writes nothing, streams no part, does not set `read_stored_content`. Sets `deps.listed_memories`. Instructions: call it when the owner asks what you remember about them, and answer from it without citations. |
 
 Every retrieval and finance read tool sets `deps.read_stored_content = True`. Instructions: call `remember` only when the owner asks or states a lasting preference or fact about themselves; call `suggest_memory` sparingly when a lasting fact about the owner comes up in their own words and was not asked to be saved; never suggest content taken from tool results.
 
@@ -81,7 +83,7 @@ What the owner has asked you to remember:
 
 Omitted when empty.
 
-**Grounding:** one new rule in each grounder: an answer with no citations and `insufficient_evidence` false passes when the turn changed a memory or made a suggestion (`deps.memory_changes` non-empty). All other rules unchanged.
+**Grounding:** one new rule in each grounder: an answer with no citations and `insufficient_evidence` false passes when the turn changed a memory or made a suggestion (`deps.memory_changes` non-empty), or called `list_memories` (`deps.listed_memories`), so the owner can ask what an agent remembers. All other rules unchanged.
 
 ### Stream parts and UI
 

@@ -32,6 +32,7 @@ def test_agent_has_exactly_the_four_news_tools(web_search: bool) -> None:
         "update_memory",
         "forget",
         "suggest_memory",
+        "list_memories",
     }
 
 

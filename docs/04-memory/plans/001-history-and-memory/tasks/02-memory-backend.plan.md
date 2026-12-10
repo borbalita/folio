@@ -16,4 +16,6 @@ Task: [02-memory-backend.md](02-memory-backend.md). Design: spec [README](../REA
 10. **Tests first** for every `(test)` criterion: `tests/memory/test_store.py`, `tests/memory/test_tools.py`, `tests/memory/test_agent_memory.py` (FunctionModel: tools registered, memory block filtered and ordered, absent when empty), `tests/database/test_memories.py` (query filters), `tests/grounding/test_grounding.py`, `tests/chat/test_orchestrator.py` (parts streamed and stored, metadata, no memory text in logs or span). An autouse fixture stubs the orchestrator's memory load for existing turn tests.
 11. `uv run pytest -m "not integration"`, `uv run ruff check .`, commit.
 
+**Change 2026-12-10 (owner-approved after browser QA):** `list_memories()` added to `backend/app/memory/tools.py` and registered on all four agents. It returns `deps.memories` in the instructions-block format, writes nothing and sets `deps.listed_memories` (new on all four deps); the orchestrator's `_memory_turn(deps)` passes `memory_changed` to the grounders when memories changed or were listed. Each `instructions.md` says to call it when the owner asks what you remember. Tests: `tests/memory/test_memory_tools.py`, `tests/memory/test_agent_memory.py`, `tests/chat/test_orchestrator.py`, and the per-agent tool-set tests.
+
 Out of scope: the API (03), UI, privacy page and demo seed (04).

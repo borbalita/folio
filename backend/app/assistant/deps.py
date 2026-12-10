@@ -24,3 +24,5 @@ class DocumentAgentDeps:
     memory_changes: list[dict[str, Any]] = field(default_factory=list)
     # Set by every tool that reads stored content; remember is refused after it.
     read_stored_content: bool = False
+    # list_memories ran; an uncited answer about memories passes grounding.
+    listed_memories: bool = False

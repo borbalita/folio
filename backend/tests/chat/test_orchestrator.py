@@ -572,6 +572,29 @@ def test_a_suggestion_is_streamed_and_stored_but_not_saved(
     assert memory_table.rows == []
 
 
+def test_an_uncited_reply_after_list_memories_passes_grounding(
+    monkeypatch: pytest.MonkeyPatch, memory_table: FakeMemories
+) -> None:
+    append = _patch_chats(monkeypatch)
+    memory_table.add(TEST_USER_ID, "SECRET-LISTED memory")
+
+    async def fake_run(prompt: str, deps: object, history: object) -> AgentTurnResult:
+        await memory_tools.list_memories(_tool_ctx(deps))
+        return _uncited("You asked me to remember one thing.")
+
+    monkeypatch.setattr("app.chat.orchestrator.run_agent", fake_run)
+
+    with structlog.testing.capture_logs() as logs:
+        frames = _collect([{"role": "user", "content": "What do you remember about me?"}])
+
+    assert _streamed_text(frames) == "You asked me to remember one thing."
+    assert not [p for p in _payloads(frames) if p["type"].startswith("data-memory")]
+    stored = append.call_args.args[1][1]["message"]["parts"]
+    assert not [p for p in stored if p["type"].startswith("data-memory")]
+    assert memory_table.contents(TEST_USER_ID) == ["SECRET-LISTED memory"]
+    assert "SECRET" not in repr(logs)
+
+
 def test_an_uncited_reply_without_a_memory_change_is_still_refused(
     monkeypatch: pytest.MonkeyPatch, memory_table: FakeMemories
 ) -> None:

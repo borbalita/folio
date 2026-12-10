@@ -69,6 +69,11 @@ Deps = DocumentAgentDeps | EmailAgentDeps | FinanceAgentDeps | NewsAgentDeps
 TurnResult = AgentTurnResult | EmailTurnResult | FinanceTurnResult | NewsTurnResult
 
 
+def _memory_turn(deps: Deps) -> bool:
+    """The turn changed, suggested or listed memories, so an uncited reply may stand."""
+    return bool(deps.memory_changes) or deps.listed_memories
+
+
 class _ChatAgent(ABC):
     """What differs between agents' turns. The turn loop is shared."""
 
@@ -125,7 +130,7 @@ class _CitingChatAgent(_ChatAgent):
 
     def validate(self, result: TurnResult, deps: Deps) -> None:
         self.grounder.validate(
-            result.answer, deps.seen_ids, memory_changed=bool(deps.memory_changes)
+            result.answer, deps.seen_ids, memory_changed=_memory_turn(deps)
         )
 
     def user_answer(self, exc: GroundingError) -> str:
@@ -284,7 +289,7 @@ class _NewsChatAgent(_CitingChatAgent):
             answer,
             deps.seen_ids,
             deps.web_urls,
-            memory_changed=bool(deps.memory_changes),
+            memory_changed=_memory_turn(deps),
         )
         removed = before - len(answer.web_citations)
         if removed:

@@ -144,6 +144,7 @@ def test_no_tool_can_approve() -> None:
         "update_memory",
         "forget",
         "suggest_memory",
+        "list_memories",
     }
 
 

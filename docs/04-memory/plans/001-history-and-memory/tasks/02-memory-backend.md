@@ -21,6 +21,9 @@ Agents can save, update, forget and suggest memories, and every turn sees the me
 - Given no memories, when a turn runs, then no memory block is in the instructions. (test)
 - Given an uncited reply, when the turn changed a memory, then it passes grounding; when it did not, then it is refused as before. (test)
 - Given a log line or Langfuse span from a memory turn, when inspected, then it has no memory text. (test)
+- Given `list_memories` ran this turn, when the reply has no citations and `insufficient_evidence` false, then it passes grounding. (test)
+- Given a shared memory, one tagged `finance` and another user's, when `list_memories` runs in an email turn, then it returns only the shared one; in a finance turn, both, newest first. (test)
+- Given `list_memories` runs, when the turn ends, then nothing is written and no `data-memory` part is streamed or stored. (test)
 
 ## Dependencies
 None.

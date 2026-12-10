@@ -46,6 +46,7 @@ def test_email_agent_only_searches_mail() -> None:
         "update_memory",
         "forget",
         "suggest_memory",
+        "list_memories",
     }
 
 
