@@ -17,3 +17,7 @@ The frontend can list, create, edit and delete the current user's memories.
 
 ## Notes
 - Implementation plan: [03-memory-api.plan.md](03-memory-api.plan.md).
+
+## Verified
+
+2026-12-10, on `feat/memory` (no PR yet). All (test) criteria are in `tests/api/test_memories_api.py`; the suite passes (1326). In the browser, `POST /memories` returned 201 and `/memories` used GET, PATCH and DELETE.

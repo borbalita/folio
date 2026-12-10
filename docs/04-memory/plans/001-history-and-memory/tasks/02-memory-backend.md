@@ -30,3 +30,7 @@ None.
 
 ## Notes
 - Implementation plan: [02-memory-backend.plan.md](02-memory-backend.plan.md)
+
+## Verified
+
+2026-12-10, on `feat/memory` (no PR yet). All (test) criteria, including the `list_memories` ones added after browser QA, are covered in the memory test files; `uv run pytest -m "not integration"` passes (1326) and `ruff check` is clean. Migration `3263bd954c94` applied to the test project.

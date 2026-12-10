@@ -24,3 +24,14 @@ The owner sees memory changes in chat, saves suggestions with one click, and man
 
 ## Notes
 - Implementation plan: [04-memory-ui.plan.md](04-memory-ui.plan.md)
+
+## Verified
+
+2026-12-10, as the demo user on the test project, on `feat/memory` (no PR yet).
+- (browser) "Remember that I prefer short answers." in Email showed "Saved to memory: I prefer short answers.", which was still there after a reload. A new News thread then answered in two sentences. Passed. (The criterion says documents; the demo user has no documents agent, so this used Email.)
+- (browser) Suggestion card: a Finance message about the tax accountant showed a card tagged Finance. `GET /memories` had nothing new until Save was clicked; after Save the card showed "Saved" and the memory was listed. Passed. **Dismiss not tried.**
+- (browser) `/memories`: edited a memory's text and changed its tag from Finance to All, and deleted another. Both held after a reload, and the next chats listed the edited text. Passed.
+- (browser) "What do you remember about me?" in News listed only the shared memories; in Finance it also listed the Finance-tagged one. Passed after the `list_memories` fix; before it, the reply was refused. (News stood in for Email.)
+- (browser) `/privacy` shows "Last updated: 10 December 2026" and names earlier chat messages and saved memories sent to OpenAI and stored in Supabase. Passed.
+- (test) demo reset seeds exactly two memories; `tsc` and `lint` pass.
+- Left unticked: Dismiss on the suggestion card is not verified yet.

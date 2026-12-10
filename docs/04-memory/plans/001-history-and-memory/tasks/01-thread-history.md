@@ -24,3 +24,13 @@ None.
 
 ## Notes
 - Implementation plan: [01-thread-history.plan.md](01-thread-history.plan.md)
+
+## Verified
+
+2026-12-10, on the local `feat/memory` branch (no PR yet).
+- (test) criteria 1–6: covered in `tests/chat/test_history.py` and `tests/chat/test_agent_history.py`; `uv run pytest -m "not integration"` passes (1326).
+- (browser) as the demo user on the test project:
+  - Email: "Which invoices did I get by mail most recently?", then "What about order confirmations instead?" gave a cited answer in context.
+  - News: the Anthropic IPO question, then "Did any other newsletter cover it?" resolved "it" and was cited.
+  - Finance: "Which invoices are still open?", then "Which of those is the largest?" gave the correct invoice (€183.15).
+  - **Not checked:** documents. The demo user has no Document Copilot, so this needs the owner's account.

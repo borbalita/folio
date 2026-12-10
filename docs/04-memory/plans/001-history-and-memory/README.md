@@ -1,8 +1,8 @@
 # 001 — Thread history and long-term memory
 
 - Created: 2026-12-10
-- Status: Approved
-- Current stage: spec written, no task started
+- Status: In progress
+- Current stage: 02 and 03 verified; 01 needs a documents check, 04 needs Dismiss
 - Supersedes: [../../spec.md](../../spec.md) (Sept 2026 draft, never built)
 
 ## Approval state
@@ -118,8 +118,8 @@ In `backend/app/config.py`, validated at startup: `chat_history_turns` (10), `me
 ## Tasks
 
 - [ ] [01 — Thread history](tasks/01-thread-history.md)
-- [ ] [02 — Memory table, tools and recall](tasks/02-memory-backend.md)
-- [ ] [03 — Memory API](tasks/03-memory-api.md)
+- [x] [02 — Memory table, tools and recall](tasks/02-memory-backend.md)
+- [x] [03 — Memory API](tasks/03-memory-api.md)
 - [ ] [04 — Memory UI, privacy page and demo](tasks/04-memory-ui.md)
 
 01 and 02 can run in parallel; 03 needs 02; 04 needs 02 and 03.
