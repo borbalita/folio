@@ -1,8 +1,8 @@
 # 002 — Expense categories, labels and a monthly overview
 
 - Created: 2026-12-09
-- Status: Approved
-- Current stage: spec approved; no task started
+- Status: In progress
+- Current stage: task 01 done, task 02 next
 
 ## Approval state
 
@@ -95,7 +95,7 @@ Transactions page
 
 ## Tasks
 
-- [ ] [01 — Categories, rules and corrections](tasks/01-categories-and-corrections.md)
+- [x] [01 — Categories, rules and corrections](tasks/01-categories-and-corrections.md)
 - [ ] [02 — LLM classifier and backfill](tasks/02-llm-classifier.md)
 - [ ] [03 — Expenses page: tabs, month, charts](tasks/03-expenses-page.md)
 - [ ] [04 — Drag-select and bulk edit](tasks/04-bulk-edit.md)

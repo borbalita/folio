@@ -34,7 +34,7 @@ export function PrivacyPage() {
       <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 pt-4 pb-16 text-sm leading-relaxed sm:px-6">
         <div className="flex flex-col gap-1">
           <h1 className="font-heading text-2xl font-semibold tracking-tight">Privacy</h1>
-          <p className="text-muted-foreground">Last updated: 9 December 2026</p>
+          <p className="text-muted-foreground">Last updated: 10 December 2026</p>
         </div>
 
         <Section title="1. Controller">
@@ -99,7 +99,9 @@ export function PrivacyPage() {
           <ul className="flex list-disc flex-col gap-1.5 pl-5">
             <li>
               <span className="font-medium">Supabase</span>: the database that stores my
-              emails, invoices, transactions and chats, and the sign-in service.
+              emails, invoices, transactions and chats, and the sign-in service. With my
+              transactions it keeps the expense category and labels I or the app give each
+              one, and the trips I enter (name and dates).
             </li>
             <li>
               <span className="font-medium">Yahoo</span>: my mailbox, read over IMAP.

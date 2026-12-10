@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from app.config import settings
-from app.database import bank_connections, matches, transactions
+from app.database import bank_connections, expenses, matches, transactions
 from app.database.bank_connections import ConnectionState, SyncAccount
 from app.database.models.finance.bank_account import BankAccount
 from app.database.models.finance.bank_connection import BankConnection
@@ -121,6 +121,18 @@ def matched(monkeypatch: pytest.MonkeyPatch) -> list[uuid.UUID]:
     return calls
 
 
+@pytest.fixture(autouse=True)
+def classified(monkeypatch: pytest.MonkeyPatch) -> list[uuid.UUID]:
+    calls: list[uuid.UUID] = []
+
+    def classify_new(user_id: uuid.UUID) -> int:
+        calls.append(user_id)
+        return 3
+
+    monkeypatch.setattr(expenses, "classify_new", classify_new)
+    return calls
+
+
 @pytest.fixture
 def store(monkeypatch: pytest.MonkeyPatch) -> Store:
     fake = Store()
@@ -196,7 +208,7 @@ def test_pending_entries_are_not_stored(monkeypatch, store, pages) -> None:
 
     assert counts == {
         "accounts": 1, "fetched": 1, "added": 1, "skipped": 0, "unparsed": 0,
-        "expired": 0, "notices": 0, "linked": 2, "suggested": 1,
+        "expired": 0, "notices": 0, "linked": 2, "suggested": 1, "classified": 3,
     }
 
 
@@ -267,7 +279,7 @@ def test_skipped_connections_are_counted(monkeypatch, store, pages) -> None:
 
     assert run() == {
         "accounts": 0, "fetched": 0, "added": 0, "skipped": 1, "unparsed": 0,
-        "expired": 0, "notices": 0, "linked": 2, "suggested": 1,
+        "expired": 0, "notices": 0, "linked": 2, "suggested": 1, "classified": 3,
     }
 
 
@@ -423,7 +435,19 @@ def test_matching_runs_after_storing_and_is_counted(store, pages, matched, monke
     assert (counts["linked"], counts["suggested"]) == (2, 1)
 
 
-def test_matching_runs_even_when_a_bank_fails(monkeypatch, store, matched) -> None:
+def test_new_debits_are_classified_after_storing(store, pages, classified, monkeypatch) -> None:
+    targets(monkeypatch, [N26])
+    pages["n26-uid"] = [[entry("a")]]
+
+    counts = run()
+
+    assert classified == [USER_ID]
+    assert counts["classified"] == 3
+
+
+def test_matching_and_classifying_run_even_when_a_bank_fails(
+    monkeypatch, store, matched, classified
+) -> None:
     async def fetch(uid, date_from, *, psu_headers=None, client=None):
         raise EnableBankingError(500, "down")
 
@@ -434,3 +458,4 @@ def test_matching_runs_even_when_a_bank_fails(monkeypatch, store, matched) -> No
         run()
 
     assert matched == [USER_ID]
+    assert classified == [USER_ID]
