@@ -224,16 +224,76 @@ interface BankConnectionBase {
 export type BankConnection = BankConnectionBase &
   ({ bank: BankName; connectable: true } | { bank: DemoBankName; connectable: false })
 
-export interface Transaction {
+export type CategoryKey =
+  | 'vacation'
+  | 'work'
+  | 'sports'
+  | 'concerts'
+  | 'presents'
+  | 'shopping'
+  | 'regular'
+  | 'not_spending'
+
+export type CategorySource = 'rule' | 'trip' | 'merchant' | 'ai' | 'owner'
+
+export type ExpenseTab = 'personal' | 'work' | 'not_counted'
+
+export interface ExpenseLabel {
+  id: string
+  name: string
+}
+
+export interface Expense {
   id: string
   /** Booking day, `YYYY-MM-DD`. */
   date: string
   bank: BankName
   accountName: string | null
   counterparty: string | null
-  /** Signed decimal string; negative when money left the account. */
+  remittance: string | null
+  /** Signed decimal string; negative, since only debits are expenses. */
   amount: string
   currency: string
+  category: CategoryKey | null
+  categorySource: CategorySource | null
+  needsReview: boolean
+  tripId: string | null
+  labels: ExpenseLabel[]
+}
+
+export interface ExpenseMonth {
+  /** `YYYY-MM` */
+  month: string
+  tab: ExpenseTab
+  rows: Expense[]
+  /** Positive decimal strings from here on. */
+  total: string
+  categories: { category: CategoryKey | null; total: string }[]
+  labels: { name: string; total: string }[]
+}
+
+export interface ExpenseCorrection {
+  ids: string[]
+  category?: CategoryKey
+  addLabels?: string[]
+  removeLabels?: string[]
+}
+
+export interface Trip {
+  id: string
+  name: string
+  /** `YYYY-MM-DD` */
+  startDate: string
+  endDate: string
+  /** Decimal string, or null when no budget is set. */
+  budget: string | null
+}
+
+export type TripInput = Omit<Trip, 'id'>
+
+export interface TripWithSpend extends Trip {
+  /** Positive decimal string: the trip's linked expenses, money moves left out. */
+  spent: string
 }
 
 export interface BankSyncCounts {
@@ -355,7 +415,25 @@ export const api = {
 
   syncBanks: () => http.post<BankSyncCounts>('/finance/bank-sync'),
 
-  listTransactions: () => http.get<Transaction[]>('/finance/transactions'),
+  listExpenses: (month: string, tab: ExpenseTab) =>
+    http.get<ExpenseMonth>(`/finance/expenses?month=${month}&tab=${tab}`),
+
+  correctExpenses: (correction: ExpenseCorrection) =>
+    http.patch<Expense[]>('/finance/expenses', correction),
+
+  listLabels: () => http.get<ExpenseLabel[]>('/finance/labels'),
+
+  createLabel: (name: string) => http.post<ExpenseLabel>('/finance/labels', { name }),
+
+  listTrips: () => http.get<TripWithSpend[]>('/finance/trips'),
+
+  listTripExpenses: (id: string) => http.get<Expense[]>(`/finance/trips/${id}/expenses`),
+
+  createTrip: (trip: TripInput) => http.post<Trip>('/finance/trips', trip),
+
+  updateTrip: (id: string, trip: TripInput) => http.patch<Trip>(`/finance/trips/${id}`, trip),
+
+  deleteTrip: (id: string) => http.delete<null>(`/finance/trips/${id}`),
 
   getAttachment: (attachmentId: string) => http.getBlob(`/finance/attachments/${attachmentId}`),
 
