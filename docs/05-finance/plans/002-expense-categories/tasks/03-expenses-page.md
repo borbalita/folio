@@ -42,4 +42,4 @@ The Transactions page shows one month of expenses at a time, split into Personal
 
 Demo data reset afterwards with `uv run python -m app.demo.reset`. The sidebar entry and route still say Transactions; the page heading reads Expenses.
 
-PR: not opened yet.
+PR: https://github.com/borbalita/folio/pull/140

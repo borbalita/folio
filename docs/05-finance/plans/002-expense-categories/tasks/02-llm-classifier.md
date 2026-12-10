@@ -45,4 +45,4 @@ Debits no rule, trip or merchant memory covers get a category and labels from an
 
 The prompt names the bank as well as the account name, because the soft rule "ING is mostly work" needs it.
 
-PR: not opened yet.
+PR: https://github.com/borbalita/folio/pull/140

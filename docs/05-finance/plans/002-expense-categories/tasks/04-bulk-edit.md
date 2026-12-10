@@ -34,4 +34,4 @@ The owner selects many rows at once and recategorizes or labels them in one step
 - A drag starting on a category select, and one starting on a label chip: no box, nothing selected; the select still opens. Pass.
 - `pnpm exec tsc -b --noEmit` and `pnpm lint`: pass.
 
-PR: not opened yet.
+PR: https://github.com/borbalita/folio/pull/140

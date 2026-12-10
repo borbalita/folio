@@ -29,4 +29,4 @@ Each trip can have a budget, and the owner sees what the trip has cost against i
 
 The demo reset now gives Lisbon a €500 budget below its spend, so a fresh demo shows the over-budget color. Not re-run here, to leave the shared test data alone while another session uses it; Lisbon is left with a €10 budget until the next reset.
 
-PR: not opened yet.
+PR: https://github.com/borbalita/folio/pull/140

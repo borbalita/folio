@@ -45,4 +45,4 @@ None.
 
 Migration: `alembic upgrade head` (1b1a67f3980a → 5f3c1e2a9d47) ran on the test project; `alembic check` found no drift. `app.demo.reset` reseeded 46 transactions: the Lisbon trip tags 8 debits vacation, merchant memory copies the owner's corrections to 9, the rules give 2 not-spending and 2 sports (the €37.50 one flagged for review), 10 default labels, 17 transaction labels.
 
-PR: not opened yet.
+PR: https://github.com/borbalita/folio/pull/140
