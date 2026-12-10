@@ -1,6 +1,6 @@
 import { useChat } from '@ai-sdk/react'
 import { DefaultChatTransport } from 'ai'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { ChatInput } from '@/components/chat/ChatInput'
 import { MessageList, type SelectedCitation } from '@/components/chat/MessageList'
@@ -15,6 +15,8 @@ import {
 import { citationsOf, textOf, type CopilotUIMessage } from '@/lib/chat-messages'
 import { env } from '@/lib/env'
 import { describeApiError } from '@/lib/http'
+import { useMe } from '@/lib/me'
+import { useVoiceConversation } from '@/lib/useVoiceConversation'
 import { cn } from '@/lib/utils'
 import { getAccessToken } from '@/lib/supabase'
 
@@ -77,6 +79,8 @@ export function ChatThreadView({
   const isDesktop = useIsDesktop()
   const [selected, setSelected] = useState<SelectedCitation | null>(null)
   const [stage, setStage] = useState<string | null>(null)
+  // Voice mode is set up after useChat, whose onFinish needs to reach it.
+  const speakAnswer = useRef<(text: string) => void>(() => undefined)
 
   const transport = useMemo(
     () =>
@@ -105,9 +109,10 @@ export function ChatThreadView({
         setStage(part.data.label)
       }
     },
-    onFinish: ({ isError }) => {
+    onFinish: ({ message, isError }) => {
       setStage(null)
       if (!isError) {
+        speakAnswer.current(textOf(message))
         onTurnFinished()
       }
     },
@@ -133,6 +138,22 @@ export function ChatThreadView({
   }, [firstMessage, initialMessages.length, sendMessage, onFirstMessageSent])
 
   const busy = status === 'submitted' || status === 'streaming'
+  const { agents } = useMe()
+  // Realtime audio is billed per minute, so voice mode follows the Phone rule.
+  const voiceAllowed = agents.includes('phone')
+  const onVoiceTurn = useCallback(
+    (text: string) => {
+      // Words spoken while an answer is still coming are dropped, like a disabled input.
+      if (!busy) {
+        void sendMessage({ text })
+      }
+    },
+    [busy, sendMessage],
+  )
+  const voice = useVoiceConversation(onVoiceTurn)
+  useEffect(() => {
+    speakAnswer.current = voice.speak
+  }, [voice.speak])
   const lastMessage = messages.at(-1)
   const hasAssistantText =
     lastMessage?.role === 'assistant' && textOf(lastMessage).length > 0
@@ -195,6 +216,21 @@ export function ChatThreadView({
           onSend={(text) => {
             void sendMessage({ text })
           }}
+          voice={
+            voiceAllowed
+              ? {
+                  status: voice.status,
+                  error: voice.error,
+                  onToggle: () => {
+                    if (voice.status === 'off') {
+                      void voice.start()
+                    } else {
+                      voice.stop()
+                    }
+                  },
+                }
+              : undefined
+          }
         />
       </div>
       <aside

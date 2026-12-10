@@ -71,6 +71,7 @@ app.include_router(news_router)
 app.include_router(phone_router)
 app.include_router(speech_router)
 app.state.phone_call_limiter = CallLimiter(per_hour=settings.phone_calls_per_hour)
+app.state.voice_session_limiter = CallLimiter(per_hour=settings.phone_calls_per_hour)
 
 
 @app.on_event("startup")
