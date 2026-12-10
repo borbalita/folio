@@ -14,10 +14,12 @@ import {
 import { type BarFilter, CATEGORIES, formatMoney, parseMonth, parseTab } from '@/lib/expenses'
 import { describeApiError } from '@/lib/http'
 import { useRefresh } from '@/lib/useRefresh'
+import { BulkBar } from './expenses/BulkBar'
 import { ExpenseTable } from './expenses/ExpenseTable'
 import { MonthSwitcher } from './expenses/MonthSwitcher'
 import { type Bar, SpendingBars } from './expenses/SpendingBars'
 import { TripsDialog } from './expenses/TripsDialog'
+import { useRowSelection } from './expenses/useRowSelection'
 
 const TAB_NAMES: Record<ExpenseTab, string> = {
   personal: 'Personal',
@@ -56,6 +58,7 @@ export function TransactionsPage() {
   const [reviewOnly, setReviewOnly] = useState(false)
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set())
   const [tripsOpen, setTripsOpen] = useState(false)
+  const [bulkBusy, setBulkBusy] = useState(false)
 
   // Only the latest request may set the data, so a slow answer for a month left behind is dropped.
   const latestRequest = useRef(0)
@@ -127,20 +130,48 @@ export function TransactionsPage() {
     }
   }
 
-  async function addLabel(expense: Expense, name: string) {
-    let label = labels.find((known) => known.name.toLowerCase() === name.toLowerCase())
-    if (!label) {
-      try {
-        label = await api.createLabel(name)
-        setLabels(await api.listLabels())
-      } catch (caught) {
-        setActionError(describeApiError(caught))
-        return
-      }
+  /** The label with this name, created first when it is new; null when that failed. */
+  async function findOrCreateLabel(name: string): Promise<ExpenseLabel | null> {
+    const known = labels.find((label) => label.name.toLowerCase() === name.toLowerCase())
+    if (known) {
+      return known
     }
-    const labelId = label.id
-    if (!expense.labels.some((own) => own.id === labelId)) {
-      await correct(expense, { addLabels: [labelId] })
+    try {
+      const created = await api.createLabel(name)
+      setLabels(await api.listLabels())
+      return created
+    } catch (caught) {
+      setActionError(describeApiError(caught))
+      return null
+    }
+  }
+
+  async function addLabel(expense: Expense, name: string) {
+    const label = await findOrCreateLabel(name)
+    if (label && !expense.labels.some((own) => own.id === label.id)) {
+      await correct(expense, { addLabels: [label.id] })
+    }
+  }
+
+  /** One PATCH for every selected row, then the month again. */
+  async function correctSelected(change: Omit<ExpenseCorrection, 'ids'>) {
+    const ids = [...selection.selected]
+    setActionError(null)
+    setBulkBusy(true)
+    try {
+      await api.correctExpenses({ ids, ...change })
+      await reload()
+    } catch (caught) {
+      setActionError(describeApiError(caught))
+    } finally {
+      setBulkBusy(false)
+    }
+  }
+
+  async function addLabelToSelected(name: string) {
+    const label = await findOrCreateLabel(name)
+    if (label) {
+      await correctSelected({ addLabels: [label.id] })
     }
   }
 
@@ -169,6 +200,12 @@ export function TransactionsPage() {
     (expense) =>
       (!reviewOnly || needsReview(expense)) && (barFilter === null || matches(expense, barFilter)),
   )
+  // A month, tab or filter change starts a new selection.
+  const selection = useRowSelection(
+    rows.map((expense) => expense.id),
+    JSON.stringify([month, tab, barFilter, reviewOnly]),
+  )
+  const selectedRows = rows.filter((expense) => selection.selected.has(expense.id))
   const categoryBars = (current?.categories ?? []).map(({ category, total }) =>
     bar(category ?? 'uncategorized', category ? CATEGORIES[category] : 'Uncategorized', total, {
       kind: 'category',
@@ -256,6 +293,18 @@ export function TransactionsPage() {
             </p>
           ) : null}
 
+          {selectedRows.length > 0 ? (
+            <BulkBar
+              rows={selectedRows}
+              allLabels={labels}
+              busy={bulkBusy}
+              onCategory={(category) => void correctSelected({ category })}
+              onAddLabel={addLabelToSelected}
+              onRemoveLabel={(labelId) => void correctSelected({ removeLabels: [labelId] })}
+              onClear={selection.clear}
+            />
+          ) : null}
+
           {rows.length === 0 ? (
             <p className="text-sm text-muted-foreground">No expenses to show.</p>
           ) : (
@@ -263,12 +312,18 @@ export function TransactionsPage() {
               rows={rows}
               allLabels={labels}
               trips={trips}
-              busyIds={busyIds}
+              busyIds={bulkBusy ? new Set(selection.selected) : busyIds}
+              selected={selection.selected}
+              onSelect={(expense, checked, range) => selection.toggle(expense.id, checked, range)}
+              onSelectAll={selection.toggleAll}
+              onSelection={selection.setSelected}
               onCategory={(expense, category) => void correct(expense, { category })}
               onAddLabel={addLabel}
               onRemoveLabel={(expense, label) => void correct(expense, { removeLabels: [label.id] })}
             />
           )}
+          {/* Room below the list so the fixed bulk bar never covers the last row. */}
+          {selectedRows.length > 0 ? <div className="h-20" aria-hidden /> : null}
         </>
       ) : null}
 

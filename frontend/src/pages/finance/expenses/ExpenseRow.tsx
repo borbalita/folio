@@ -1,3 +1,4 @@
+import { Checkbox } from '@/components/ui/checkbox'
 import type { CategoryKey, Expense, ExpenseLabel } from '@/lib/api'
 import { CATEGORIES, CATEGORY_KEYS, formatMoney } from '@/lib/expenses'
 import { formatIsoDay } from '@/lib/format'
@@ -9,6 +10,9 @@ interface Props {
   allLabels: ExpenseLabel[]
   tripName: string | undefined
   busy: boolean
+  selected: boolean
+  /** `range` is true for a Shift-click. */
+  onSelect: (checked: boolean, range: boolean) => void
   onCategory: (category: CategoryKey) => void
   onAddLabel: (name: string) => Promise<void>
   onRemoveLabel: (label: ExpenseLabel) => void
@@ -19,6 +23,8 @@ export function ExpenseRow({
   allLabels,
   tripName,
   busy,
+  selected,
+  onSelect,
   onCategory,
   onAddLabel,
   onRemoveLabel,
@@ -26,7 +32,21 @@ export function ExpenseRow({
   const day = formatIsoDay(expense.date) ?? expense.date
   const rowName = `${expense.counterparty ?? 'Unknown'} on ${day}`
   return (
-    <tr className={`border-b align-top last:border-0 ${busy ? 'opacity-60' : ''}`}>
+    <tr
+      data-row-id={expense.id}
+      className={`border-b align-top last:border-0 ${busy ? 'opacity-60' : ''} ${
+        selected ? 'bg-primary/10' : ''
+      }`}
+    >
+      <td className="py-2 pr-3 pl-2">
+        <Checkbox
+          aria-label={`Select ${rowName}`}
+          checked={selected}
+          onCheckedChange={(checked, details) =>
+            onSelect(checked, details.event instanceof MouseEvent && details.event.shiftKey)
+          }
+        />
+      </td>
       <td className="py-2 pr-3 whitespace-nowrap">{day}</td>
       <td className="py-2 pr-3">
         <div>{expense.counterparty ?? '—'}</div>

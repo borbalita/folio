@@ -21,4 +21,17 @@ The owner selects many rows at once and recategorizes or labels them in one step
 002/03.
 
 ## Notes
-- Implementation plan: not written yet.
+- Implementation plan: [04-bulk-edit.plan.md](04-bulk-edit.plan.md)
+
+## Verified
+
+2026-12-10, as the demo user on the local app (worktree backend :8002, frontend :5175, test project). Another session had reset the demo data with main-branch code, so November's rows started uncategorized; the checks don't depend on that.
+
+- Box dragged over the first five November rows: exactly those five checked, "5 selected". The first try selected four, because the bulk bar appeared above the list and shifted the rows mid-drag; the bar is now fixed to the bottom of the screen. Pass after the fix.
+- First row checked, third Shift-clicked: rows 1–3 checked, "3 selected". Pass.
+- Five selected, "Set category: Shopping": after a reload all five read Shopping with badge You. Pass.
+- "Add label: travel" on five rows, then again on three rows where the first also had drugstore: each row shows travel once; the first keeps drugstore. Pass.
+- A drag starting on a category select, and one starting on a label chip: no box, nothing selected; the select still opens. Pass.
+- `pnpm exec tsc -b --noEmit` and `pnpm lint`: pass.
+
+PR: not opened yet.

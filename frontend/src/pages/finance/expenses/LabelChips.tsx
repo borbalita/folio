@@ -37,6 +37,7 @@ export function LabelChips({ rowName, labels, allLabels, disabled, onAdd, onRemo
       {labels.map((label) => (
         <span
           key={label.id}
+          data-no-drag
           className="inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 text-xs"
         >
           {label.name}

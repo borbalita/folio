@@ -2,7 +2,7 @@
 
 - Created: 2026-12-09
 - Status: In progress
-- Current stage: tasks 01 and 03 done; 02 built, two manual checks open; 04 next
+- Current stage: tasks 01, 03 and 04 done; 02 built, two manual checks open; 05 next
 
 ## Approval state
 
@@ -98,5 +98,5 @@ Transactions page
 - [x] [01 — Categories, rules and corrections](tasks/01-categories-and-corrections.md)
 - [ ] [02 — LLM classifier and backfill](tasks/02-llm-classifier.md)
 - [x] [03 — Expenses page: tabs, month, charts](tasks/03-expenses-page.md)
-- [ ] [04 — Drag-select and bulk edit](tasks/04-bulk-edit.md)
+- [x] [04 — Drag-select and bulk edit](tasks/04-bulk-edit.md)
 - [ ] [05 — Trip budget](tasks/05-trip-budget.md)
