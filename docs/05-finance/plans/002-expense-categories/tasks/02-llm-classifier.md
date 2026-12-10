@@ -27,4 +27,22 @@ Debits no rule, trip or merchant memory covers get a category and labels from an
 002/01.
 
 ## Notes
-- Implementation plan: not written yet.
+- Implementation plan: [02-llm-classifier.plan.md](02-llm-classifier.plan.md)
+
+## Verified
+
+2026-12-10. Backend fast suite: 1273 passed. `ruff check` clean; `tsc` and `lint` clean.
+
+- Stubbed LLM stores category, labels, source `ai`: `test_model_proposal_is_stored_as_ai`, `test_guess_becomes_ai_proposal`. Pass.
+- Unknown label dropped: `test_labels_outside_the_list_are_dropped`. Pass.
+- No IBAN, no raw in the request: `test_prompt_holds_no_iban_or_raw`. Pass.
+- At most 5 examples: `test_at_most_five_similar_examples`. Pass.
+- LLM raises → sync fine, uncategorized + `needs_review`: `test_model_error_leaves_row_for_review`, `test_classify_new_survives_model_error`. Pass.
+- Backfill twice: `test_backfill_query_skips_owner_and_sorted_rows` (only `category_source IS NULL`, never owner rows, paged by id), `test_backfill_pages_until_empty`. Pass.
+- `/privacy` (browser): the local app at `/privacy` names OpenAI categorization and the fields sent (counterparty, payment text, amount, currency, date, bank and account name; never the IBAN). Last updated 10 December 2026. Pass.
+- Owner skims a month after backfill (manual): open. Needs the migration and backfill on prod, where the real data lives.
+- Enable Banking restricted-mode terms (manual): open, waiting on the owner.
+
+The prompt names the bank as well as the account name, because the soft rule "ING is mostly work" needs it.
+
+PR: not opened yet.

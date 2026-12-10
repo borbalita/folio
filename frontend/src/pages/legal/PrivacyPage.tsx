@@ -122,7 +122,10 @@ export function PrivacyPage() {
               writes out what the persona says. That transcript is shown only on your screen;
               Borbfolio stores neither the audio nor the transcript. When you dictate in a
               chat, the recording passes through Borbfolio's server to OpenAI's transcription
-              service and is not kept by Borbfolio.
+              service and is not kept by Borbfolio. To sort my bank and PayPal expenses into
+              categories, each expense no rule or earlier correction covers goes to OpenAI with
+              its counterparty, payment text, amount, currency, date, bank and account name; never the
+              IBAN.
             </li>
             <li>
               <span className="font-medium">TypeSafe</span>: sorts incoming emails into

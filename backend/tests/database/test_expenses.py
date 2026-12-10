@@ -1,14 +1,18 @@
 import uuid
 from contextlib import contextmanager
 from datetime import date
+from decimal import Decimal
 from unittest.mock import MagicMock
 
 import pytest
 from fastapi import HTTPException
+from pydantic_ai.exceptions import UnexpectedModelBehavior
 from sqlalchemy.dialects import postgresql
 
 from app.database import expenses
 from app.database.models.finance.transaction import Transaction
+from app.finance import classifier
+from app.finance.classifier import UNCATEGORIZED, Context, ExpenseGuess, Proposal
 
 USER = uuid.UUID("00000000-0000-0000-0000-000000000010")
 
@@ -144,3 +148,91 @@ def test_correct_refuses_another_users_label(monkeypatch: pytest.MonkeyPatch) ->
 
 def test_month_bounds_roll_over_the_year() -> None:
     assert expenses.month_bounds(date(2026, 12, 17)) == (date(2026, 12, 1), date(2027, 1, 1))
+
+
+def new_debit(name: str = "Bäckerei Hansen") -> Transaction:
+    return Transaction(
+        id=uuid.uuid4(),
+        booking_date=date(2026, 8, 20),
+        amount=Decimal("-4.20"),
+        currency="EUR",
+        counterparty_name=name,
+        counterparty_iban="DE89370400440532013000",
+        remittance="Brötchen",
+        category_source=None,
+        needs_review=False,
+    )
+
+
+@pytest.fixture
+def written(monkeypatch: pytest.MonkeyPatch) -> dict:
+    found: dict = {}
+    monkeypatch.setattr(
+        expenses, "_context", lambda session, user_id: Context(frozenset(), (), {}, ("café",))
+    )
+    monkeypatch.setattr(
+        expenses, "write_proposals", lambda session, user_id, proposals: found.update(proposals)
+    )
+    return found
+
+
+def test_model_proposal_is_stored_as_ai(monkeypatch: pytest.MonkeyPatch, written: dict) -> None:
+    tx = new_debit()
+    session = fake_session(monkeypatch)
+    session.execute.return_value.all.return_value = [(tx, "N26", "Hauptkonto")]
+    prompts: list[str] = []
+
+    def ask(prompt: str) -> ExpenseGuess:
+        prompts.append(prompt)
+        return ExpenseGuess(category="regular", labels=["café", "bakery"], confidence="high")
+
+    monkeypatch.setattr(classifier, "ask_model", ask)
+
+    assert expenses.classify_new(USER) == 1
+
+    assert written == {tx.id: Proposal("regular", "ai", labels=("café",))}
+    assert "N26 Hauptkonto" in prompts[0]
+    session.commit.assert_called_once()
+
+
+def test_classify_new_survives_model_error(monkeypatch: pytest.MonkeyPatch, written: dict) -> None:
+    tx = new_debit()
+    session = fake_session(monkeypatch)
+    session.execute.return_value.all.return_value = [(tx, "N26", "Hauptkonto")]
+
+    def ask(prompt: str) -> ExpenseGuess:
+        raise UnexpectedModelBehavior("timeout")
+
+    monkeypatch.setattr(classifier, "ask_model", ask)
+
+    expenses.classify_new(USER)
+
+    assert written == {tx.id: UNCATEGORIZED}
+    session.commit.assert_called_once()
+
+
+def test_backfill_query_skips_owner_and_sorted_rows() -> None:
+    after = uuid.UUID("00000000-0000-0000-0000-0000000000aa")
+
+    text = sql(expenses.backfill_query(USER, after, 50))
+
+    assert "transactions.category_source IS DISTINCT FROM 'owner'" in text
+    assert "transactions.category_source IS NULL" in text
+    assert f"transactions.id > '{after}'" in text
+    assert "ORDER BY transactions.id" in text
+    assert "LIMIT 50" in text
+
+
+def test_backfill_pages_until_empty(monkeypatch: pytest.MonkeyPatch) -> None:
+    first, second = uuid.uuid4(), uuid.uuid4()
+    pages = iter([(2, first), (1, second), (0, None)])
+    afters: list = []
+
+    def classify_batch(user_id, after, size):
+        afters.append(after)
+        return next(pages)
+
+    monkeypatch.setattr(expenses, "classify_batch", classify_batch)
+
+    assert expenses.backfill(USER) == 3
+    assert afters == [None, first, second]

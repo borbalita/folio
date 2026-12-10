@@ -1,16 +1,27 @@
 import uuid
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
+from typing import get_args
 
-from app.finance.categories import merchant_key
+from pydantic_ai.exceptions import UnexpectedModelBehavior
+
+from app.finance.categories import CATEGORIES, merchant_key
 from app.finance.classifier import (
+    UNCATEGORIZED,
     Context,
+    Correction,
     Debit,
+    ExpenseGuess,
     Proposal,
     TripRange,
     build_memory,
     classify,
+    from_guess,
+    llm_prompt,
     propose_all,
+    propose_with_model,
+    similar_examples,
 )
 
 OWN_IBAN = "DE02120300000000202051"
@@ -143,3 +154,71 @@ def test_memory_takes_latest_owner_row() -> None:
     memory = build_memory(newest_first)
 
     assert memory == {"rewe markt": ("shopping", ()), "café nordlicht": ("regular", ("café",))}
+
+
+# --- layer 4: the model ------------------------------------------------------------
+
+
+def correction(name: str, category: str = "regular", *labels: str) -> Correction:
+    return Correction(name, category, labels)
+
+
+def test_prompt_holds_no_iban_or_raw() -> None:
+    row = debit("Bäckerei Hansen", iban="DE89370400440532013000", amount="-4.20")
+    row = replace(row, remittance="Brötchen", account="N26 Hauptkonto")
+
+    prompt = llm_prompt(row, ("café",), [])
+
+    assert "Bäckerei Hansen" in prompt
+    assert "Brötchen" in prompt
+    assert "4.20 EUR" in prompt
+    assert "2026-08-20" in prompt
+    assert "N26 Hauptkonto" in prompt
+    assert "DE89" not in prompt
+    assert "raw" not in prompt.lower()
+
+
+def test_at_most_five_similar_examples() -> None:
+    corrections = [correction(f"Bäckerei {town}", "regular", "café") for town in "ABCDEFGH"]
+    corrections.append(correction("Shell Tankstelle", "regular", "transport"))
+
+    examples = similar_examples(debit("Bäckerei Hansen"), corrections)
+
+    assert len(examples) == 5
+    assert all(example.counterparty.startswith("Bäckerei") for example in examples)
+    assert "Bäckerei A" in llm_prompt(debit("Bäckerei Hansen"), ("café",), examples)
+
+
+def test_guess_becomes_ai_proposal() -> None:
+    guess = ExpenseGuess(category="regular", labels=["café"], confidence="high")
+
+    assert from_guess(guess, ("café", "restaurant")) == Proposal(
+        "regular", "ai", labels=("café",)
+    )
+
+
+def test_labels_outside_the_list_are_dropped() -> None:
+    guess = ExpenseGuess(category="regular", labels=["bakery", "café"], confidence="high")
+
+    assert from_guess(guess, ("café",)).labels == ("café",)
+
+
+def test_low_confidence_needs_review() -> None:
+    guess = ExpenseGuess(category="shopping", labels=[], confidence="low")
+
+    assert from_guess(guess, ()).needs_review
+
+
+def test_model_error_leaves_row_for_review() -> None:
+    def failing(prompt: str) -> ExpenseGuess:
+        raise UnexpectedModelBehavior("timeout")
+
+    row = debit("Somewhere New")
+
+    assert propose_with_model([row], ctx(), failing) == {row.id: UNCATEGORIZED}
+
+
+def test_model_categories_are_the_fixed_list() -> None:
+    category = ExpenseGuess.model_fields["category"].annotation
+
+    assert set(get_args(category)) == set(CATEGORIES)

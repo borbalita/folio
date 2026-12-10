@@ -19,10 +19,12 @@ from app.database.models.finance.bank_connection import BankConnection
 from app.database.models.finance.label import Label, TransactionLabel
 from app.database.models.finance.transaction import Transaction
 from app.database.models.finance.trip import Trip
+from app.finance import classifier
 from app.finance.categories import DEFAULT_LABELS
 from app.finance.classifier import (
     UNCATEGORIZED,
     Context,
+    Correction,
     Debit,
     Proposal,
     TripRange,
@@ -89,17 +91,20 @@ def _context(session: Session, user_id: uuid.UUID) -> Context:
         .order_by(Transaction.booking_date.desc(), Transaction.created_at.desc())
     ).all()
     labels = _labels_by_transaction(session, [tx.id for tx, _, _ in owner_rows])
+    corrections = tuple(
+        Correction(tx.counterparty_name, tx.category, tuple(name for _, name in labels[tx.id]))
+        for tx, _, _ in owner_rows
+    )
     return Context(
         own_ibans=frozenset(normalize_iban(iban) for iban in ibans),
         trips=tuple(TripRange(t.id, t.start_date, t.end_date) for t in trips),
-        memory=build_memory(
-            (tx.counterparty_name, tx.category, tuple(name for _, name in labels[tx.id]))
-            for tx, _, _ in owner_rows
-        ),
+        memory=build_memory(corrections),
+        labels=tuple(label.name for label in _seeded_labels(session, user_id)),
+        corrections=corrections,
     )
 
 
-def _debit(tx: Transaction, bank: str) -> Debit:
+def _debit(tx: Transaction, bank: str, account_name: str | None) -> Debit:
     return Debit(
         id=tx.id,
         booking_date=tx.booking_date,
@@ -108,6 +113,9 @@ def _debit(tx: Transaction, bank: str) -> Debit:
         counterparty_iban=tx.counterparty_iban,
         bank=bank,
         source=tx.category_source,
+        remittance=tx.remittance,
+        currency=tx.currency,
+        account=" ".join(part for part in (bank, account_name) if part),
     )
 
 
@@ -143,10 +151,15 @@ def write_proposals(
 
 
 def _reclassify(session: Session, user_id: uuid.UUID, *scope: ColumnElement[bool]) -> int:
-    rows = session.execute(debits_to_classify(user_id, *scope)).all()
-    proposals = propose_all(
-        (_debit(tx, bank) for tx, bank, _ in rows), _context(session, user_id)
-    )
+    return _classify_rows(session, user_id, session.execute(debits_to_classify(user_id, *scope)).all())
+
+
+def _classify_rows(session: Session, user_id: uuid.UUID, rows: list) -> int:
+    debits = [_debit(tx, bank, account_name) for tx, bank, account_name in rows]
+    ctx = _context(session, user_id)
+    proposals = propose_all(debits, ctx)
+    unmatched = [debit for debit in debits if proposals.get(debit.id) == UNCATEGORIZED]
+    proposals.update(classifier.propose_with_model(unmatched, ctx, classifier.ask_model))
     # Rows already waiting for review stay as they are, so each sync doesn't rewrite them.
     waiting = {tx.id for tx, _, _ in rows if tx.category_source is None and tx.needs_review}
     proposals = {
@@ -162,6 +175,36 @@ def classify_new(user_id: uuid.UUID) -> int:
         count = _reclassify(session, user_id, Transaction.category_source.is_(None))
         session.commit()
     return count
+
+
+def backfill_query(user_id: uuid.UUID, after: uuid.UUID | None, size: int) -> Select:
+    stmt = debits_to_classify(user_id, Transaction.category_source.is_(None))
+    if after is not None:
+        stmt = stmt.where(Transaction.id > after)
+    return stmt.order_by(Transaction.id).limit(size)
+
+
+def classify_batch(
+    user_id: uuid.UUID, after: uuid.UUID | None, size: int
+) -> tuple[int, uuid.UUID | None]:
+    """Classify one page of unsorted debits; returns the count and the page's last id."""
+    with get_session() as session:
+        rows = session.execute(backfill_query(user_id, after, size)).all()
+        if not rows:
+            return 0, None
+        count = _classify_rows(session, user_id, rows)
+        session.commit()
+    return count, rows[-1][0].id
+
+
+def backfill(user_id: uuid.UUID, size: int = 50) -> int:
+    """Every unsorted debit once, paged by id so rows the model failed on are not retried."""
+    total, after = 0, None
+    while True:
+        count, after = classify_batch(user_id, after, size)
+        if after is None:
+            return total
+        total += count
 
 
 # --- the month view ----------------------------------------------------------------
