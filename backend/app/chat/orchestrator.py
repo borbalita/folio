@@ -34,6 +34,7 @@ from app.chat.streaming import (
 )
 from app.chat.titles import DEFAULT_THREAD_TITLE, generate_thread_title
 from app.database import chats, mailboxes
+from app.database.memories import list_memories
 from app.email_assistant.agent import run_email_agent
 from app.email_assistant.deps import EmailAgentDeps
 from app.email_assistant.outputs import EmailTurnResult
@@ -123,7 +124,9 @@ class _CitingChatAgent(_ChatAgent):
     def citation_target(self, chunk_id: uuid.UUID, passage: Any) -> dict[str, Any]: ...
 
     def validate(self, result: TurnResult, deps: Deps) -> None:
-        self.grounder.validate(result.answer, deps.seen_ids)
+        self.grounder.validate(
+            result.answer, deps.seen_ids, memory_changed=bool(deps.memory_changes)
+        )
 
     def user_answer(self, exc: GroundingError) -> str:
         return self.grounder.user_answer(exc)
@@ -277,7 +280,12 @@ class _NewsChatAgent(_CitingChatAgent):
     def validate(self, result: TurnResult, deps: Deps) -> None:
         answer = result.answer
         before = len(answer.web_citations)
-        self.grounder.validate(answer, deps.seen_ids, deps.web_urls)
+        self.grounder.validate(
+            answer,
+            deps.seen_ids,
+            deps.web_urls,
+            memory_changed=bool(deps.memory_changes),
+        )
         removed = before - len(answer.web_citations)
         if removed:
             # A count, not the URLs: logs and traces stay free of content.
@@ -467,6 +475,7 @@ async def run_turn(
         try:
             # From the database, never the client's messages; read before this turn is saved.
             history = await asyncio.to_thread(load_history, thread_id)
+            deps.memories = await asyncio.to_thread(list_memories, user.id, agent.name)
             agent_task = asyncio.create_task(
                 _run_then_close_queue(agent, user_text, deps, history, status_queue)
             )
@@ -507,10 +516,12 @@ async def run_turn(
                 status_message=exc.code,
                 metadata={
                     "grounding_failure_code": exc.code,
-                    "history_messages": len(history),
+                    **_context_counts(history, deps),
                 },
             )
-            async for frame in iter_grounded_stream(canned, [], include_envelope=False):
+            async for frame in iter_grounded_stream(
+                canned, deps.memory_changes, include_envelope=False
+            ):
                 yield frame
             await _persist_turn(
                 agent,
@@ -519,17 +530,18 @@ async def run_turn(
                 messages,
                 user_text,
                 canned,
-                data_parts=[],
+                # A memory change already happened; its notice stays with the refusal.
+                data_parts=deps.memory_changes,
                 citation_rows=None,
                 usage=None,
             )
             return
 
-        data_parts = agent.data_parts(result, deps)
+        data_parts = [*agent.data_parts(result, deps), *deps.memory_changes]
         turn_span.update(
             metadata={
                 **agent.turn_metadata(result, deps),
-                "history_messages": len(history),
+                **_context_counts(history, deps),
             }
         )
         async for frame in iter_grounded_stream(
@@ -549,6 +561,15 @@ async def run_turn(
             citation_rows=agent.citation_rows(result, deps),
             usage=result.usage,
         )
+
+
+def _context_counts(history: list[ModelMessage], deps: Deps) -> dict[str, int]:
+    # Counts only: memory text never goes to logs or traces.
+    return {
+        "history_messages": len(history),
+        "memory_count": len(deps.memories),
+        "memory_changes": len(deps.memory_changes),
+    }
 
 
 async def _persist_turn(

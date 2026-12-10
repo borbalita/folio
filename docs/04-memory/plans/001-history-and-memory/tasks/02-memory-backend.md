@@ -26,4 +26,4 @@ Agents can save, update, forget and suggest memories, and every turn sees the me
 None.
 
 ## Notes
-- Implementation plan: not written yet.
+- Implementation plan: [02-memory-backend.plan.md](02-memory-backend.plan.md)

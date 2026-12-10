@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     retrieval_fts_config: str = "english"
     # User/assistant pairs of the thread sent with each turn; 0 turns history off.
     chat_history_turns: int = Field(default=10, ge=0)
+    # Every memory goes into each turn's instructions, so these bound the prompt.
+    # The user_memories length check mirrors memory_max_chars; change both together.
+    memory_max_items: int = Field(default=50, gt=0)
+    memory_max_chars: int = Field(default=300, gt=0)
     environment: Literal["local", "production"] = "local"
     langfuse_public_key: str | None = None
     langfuse_secret_key: str | None = None

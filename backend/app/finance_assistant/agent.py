@@ -15,6 +15,7 @@ from app.config import settings
 from app.finance_assistant import tools
 from app.finance_assistant.deps import FinanceAgentDeps
 from app.finance_assistant.outputs import FinanceAnswer, FinanceTurnResult
+from app.memory.tools import register_memory_tools
 
 INSTRUCTIONS_PATH = Path(__file__).with_name("instructions.md")
 
@@ -41,6 +42,7 @@ def get_agent() -> Agent[FinanceAgentDeps, FinanceAnswer]:
         tools.prepare_payments,
     ):
         agent.tool(tool)
+    register_memory_tools(agent)
     return agent
 
 

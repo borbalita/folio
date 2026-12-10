@@ -17,6 +17,7 @@ from app.auth.demo_access import is_demo_user
 from app.chat_model import chat_model
 from app.config import settings
 from app.database import mailboxes, news_story
+from app.memory.tools import register_memory_tools
 from app.news_assistant import tools
 from app.news_assistant.deps import NewsAgentDeps
 from app.news_assistant.outputs import NewsAnswer, NewsTurnResult
@@ -83,6 +84,7 @@ def get_agent(*, web_search: bool) -> Agent[NewsAgentDeps, NewsAnswer]:
     agent.tool(tools.catch_up)
     agent.tool(tools.search_news)
     agent.tool(tools.read_story)
+    register_memory_tools(agent)
     return agent
 
 
@@ -98,6 +100,9 @@ async def run_news_agent(
     history: list[ModelMessage] | None = None,
 ) -> NewsTurnResult:
     story = await asyncio.to_thread(_current_story, deps)
+    if story:
+        # The story's newsletter titles are in the prompt: not the owner's words.
+        deps.read_stored_content = True
     agent = get_agent(web_search=not is_demo_user(deps.user_id))
     run = await agent.run(
         news_prompt(prompt, story_title=deps.story_title, story=story),

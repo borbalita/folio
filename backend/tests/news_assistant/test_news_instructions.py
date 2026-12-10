@@ -23,7 +23,16 @@ def test_instructions_send_deep_questions_to_read_story_and_keep_stories_apart()
 def test_agent_has_exactly_the_four_news_tools(web_search: bool) -> None:
     names = set(get_agent(web_search=web_search)._function_toolset.tools)
 
-    assert names == {"list_big_news", "catch_up", "search_news", "read_story"}
+    assert names == {
+        "list_big_news",
+        "catch_up",
+        "search_news",
+        "read_story",
+        "remember",
+        "update_memory",
+        "forget",
+        "suggest_memory",
+    }
 
 
 def test_prompt_starts_with_todays_date() -> None:

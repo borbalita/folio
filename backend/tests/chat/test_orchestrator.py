@@ -5,9 +5,11 @@ import json
 import uuid
 from collections.abc import Callable
 from datetime import date
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
+import structlog.testing
 from pydantic_ai.exceptions import ModelHTTPError
 
 from app.assistant.agent import LOOKING_THROUGH_FILINGS
@@ -16,9 +18,17 @@ from app.auth.dependencies import CurrentUser
 from app.chat.orchestrator import ASSISTANT_UNAVAILABLE, UNEXPECTED_TURN_ERROR, run_turn
 from app.chat.titles import DEFAULT_THREAD_TITLE
 from app.database import chats
-from app.grounding import UNKNOWN_CHUNK, DocumentGrounder, GroundingError
+from app.grounding import (
+    MISSING_CITATIONS,
+    UNKNOWN_CHUNK,
+    DocumentGrounder,
+    GroundingError,
+)
+from app.memory import store as memory_store
+from app.memory import tools as memory_tools
 from app.retrieval.documents.retriever import DocumentPassage
 from tests.conftest import TEST_THREAD_ID, TEST_USER_ID, span_text
+from tests.memory.fakes import FakeMemories
 
 A = uuid.UUID("00000000-0000-0000-0000-00000000000a")
 USER = CurrentUser(id=TEST_USER_ID, email="test@example.com")
@@ -490,3 +500,143 @@ def test_turn_span_counts_history_messages(
     exported = span_text(langfuse_spans(), "generate-chat-response")
     assert "'langfuse.observation.metadata.history_messages': '2'" in exported
     assert "AAPL" not in exported
+
+
+def _uncited(text: str = "Done.") -> AgentTurnResult:
+    return AgentTurnResult(answer=GroundedAnswer(answer=text), usage=None)
+
+
+@pytest.fixture
+def memory_table(monkeypatch: pytest.MonkeyPatch) -> FakeMemories:
+    table = FakeMemories()
+    monkeypatch.setattr(memory_store, "memories", table)
+    monkeypatch.setattr(memory_tools, "memories", table)
+    monkeypatch.setattr("app.chat.orchestrator.list_memories", table.list_memories)
+    return table
+
+
+def _tool_ctx(deps: object) -> SimpleNamespace:
+    return SimpleNamespace(deps=deps, messages=[], prompt=None)
+
+
+def test_a_memory_turn_streams_and_stores_the_change(
+    monkeypatch: pytest.MonkeyPatch, memory_table: FakeMemories
+) -> None:
+    append = _patch_chats(monkeypatch)
+
+    async def fake_run(prompt: str, deps: object, history: object) -> AgentTurnResult:
+        await memory_tools.remember(_tool_ctx(deps), "I prefer short answers")
+        return _uncited("I'll keep answers short.")
+
+    monkeypatch.setattr("app.chat.orchestrator.run_agent", fake_run)
+
+    frames = _collect([{"role": "user", "content": "Remember that I prefer short answers"}])
+
+    (memory,) = memory_table.list_memories(TEST_USER_ID)
+    part = {
+        "type": "data-memory",
+        "data": {
+            "action": "saved",
+            "memoryId": str(memory.id),
+            "content": "I prefer short answers",
+            "agent": None,
+        },
+    }
+    assert _streamed_text(frames) == "I'll keep answers short."
+    assert part in _payloads(frames)
+    stored = append.call_args.args[1][1]["message"]["parts"]
+    assert part in stored
+
+
+def test_a_suggestion_is_streamed_and_stored_but_not_saved(
+    monkeypatch: pytest.MonkeyPatch, memory_table: FakeMemories
+) -> None:
+    append = _patch_chats(monkeypatch)
+
+    async def fake_run(prompt: str, deps: object, history: object) -> AgentTurnResult:
+        await memory_tools.suggest_memory(_tool_ctx(deps), "My accountant is Anna")
+        return _uncited("Noted. Want me to remember that?")
+
+    monkeypatch.setattr("app.chat.orchestrator.run_agent", fake_run)
+
+    frames = _collect([{"role": "user", "content": "My accountant is Anna"}])
+
+    suggestion = {
+        "type": "data-memory-suggestion",
+        "data": {"content": "My accountant is Anna", "agent": None},
+    }
+    suggestions = [p for p in _payloads(frames) if p["type"] == "data-memory-suggestion"]
+    assert suggestions == [suggestion]
+    stored = append.call_args.args[1][1]["message"]["parts"]
+    assert [p for p in stored if p["type"] == "data-memory-suggestion"] == [suggestion]
+    assert memory_table.rows == []
+
+
+def test_an_uncited_reply_without_a_memory_change_is_still_refused(
+    monkeypatch: pytest.MonkeyPatch, memory_table: FakeMemories
+) -> None:
+    _patch_chats(monkeypatch)
+
+    async def fake_run(prompt: str, deps: object, history: object) -> AgentTurnResult:
+        return _uncited("Revenue was $1T.")
+
+    monkeypatch.setattr("app.chat.orchestrator.run_agent", fake_run)
+
+    frames = _collect([{"role": "user", "content": "revenue?"}])
+
+    canned = DocumentGrounder().user_answer(GroundingError(MISSING_CITATIONS, "internal"))
+    assert _streamed_text(frames) == canned
+
+
+def test_a_memory_change_is_kept_on_a_refused_answer(
+    monkeypatch: pytest.MonkeyPatch, memory_table: FakeMemories
+) -> None:
+    append = _patch_chats(monkeypatch)
+
+    async def fake_run(prompt: str, deps: object, history: object) -> AgentTurnResult:
+        await memory_tools.remember(_tool_ctx(deps), "Answer in English")
+        return AgentTurnResult(
+            answer=GroundedAnswer(
+                answer="Invented.",
+                citations=[Citation(chunk_id=A, citation_index=1, excerpt="x")],
+            ),
+            usage=None,
+        )
+
+    monkeypatch.setattr("app.chat.orchestrator.run_agent", fake_run)
+
+    frames = _collect([{"role": "user", "content": "Remember: answer in English"}])
+
+    assert "Invented." not in "".join(frames)
+    assert any(p["type"] == "data-memory" for p in _payloads(frames))
+    stored = append.call_args.args[1][1]["message"]["parts"]
+    assert any(p["type"] == "data-memory" for p in stored)
+
+
+def test_memory_turn_logs_and_span_carry_counts_not_text(
+    monkeypatch: pytest.MonkeyPatch,
+    memory_table: FakeMemories,
+    langfuse_spans: Callable[[], tuple],
+) -> None:
+    _patch_chats(monkeypatch)
+    memory_table.add(TEST_USER_ID, "SECRET-OLD memory")
+    memory_table.add(TEST_USER_ID, "SECRET-OLDER memory")
+    seen: dict = {}
+
+    async def fake_run(prompt: str, deps: object, history: object) -> AgentTurnResult:
+        seen["memories"] = [m.content for m in deps.memories]  # type: ignore[attr-defined]
+        await memory_tools.remember(_tool_ctx(deps), "SECRET-NEW memory")
+        await memory_tools.suggest_memory(_tool_ctx(deps), "SECRET-SUGGESTED memory")
+        return _uncited("SECRET-A")
+
+    monkeypatch.setattr("app.chat.orchestrator.run_agent", fake_run)
+
+    with structlog.testing.capture_logs() as logs:
+        _collect([{"role": "user", "content": "SECRET-Q"}])
+
+    assert seen["memories"] == ["SECRET-OLDER memory", "SECRET-OLD memory"]
+    exported = span_text(langfuse_spans(), "generate-chat-response")
+    assert "'langfuse.observation.metadata.memory_count': '2'" in exported
+    assert "'langfuse.observation.metadata.memory_changes': '2'" in exported
+    assert "SECRET" not in exported
+    assert "SECRET" not in repr(logs)

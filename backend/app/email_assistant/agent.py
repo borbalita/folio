@@ -15,6 +15,7 @@ from app.config import settings
 from app.email_assistant.deps import EmailAgentDeps
 from app.email_assistant.outputs import EmailAnswer, EmailTurnResult
 from app.email_assistant.tools import mail
+from app.memory.tools import register_memory_tools
 
 INSTRUCTIONS_PATH = Path(__file__).with_name("instructions.md")
 
@@ -38,6 +39,7 @@ def get_agent() -> Agent[EmailAgentDeps, EmailAnswer]:
         name="email-assistant",
     )
     agent.tool(mail.search_emails)
+    register_memory_tools(agent)
     return agent
 
 

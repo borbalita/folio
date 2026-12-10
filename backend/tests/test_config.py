@@ -42,3 +42,14 @@ def test_chat_history_turns_can_be_off() -> None:
 def test_negative_chat_history_turns_fails_at_startup() -> None:
     with pytest.raises(ValidationError, match="chat_history_turns"):
         Settings(chat_history_turns=-1)
+
+
+def test_memory_caps_default_to_fifty_items_of_three_hundred_chars() -> None:
+    assert Settings().memory_max_items == 50
+    assert Settings().memory_max_chars == 300
+
+
+@pytest.mark.parametrize("field", ["memory_max_items", "memory_max_chars"])
+def test_zero_memory_cap_fails_at_startup(field: str) -> None:
+    with pytest.raises(ValidationError, match=field):
+        Settings(**{field: 0})
