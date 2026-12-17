@@ -7,13 +7,13 @@ import secrets
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
-from typing import Annotated, Any
+from typing import Annotated, Any, Self
 from urllib.parse import quote
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from pydantic.alias_generators import to_camel
 
 from app.auth.demo_access import is_demo_user
@@ -21,6 +21,7 @@ from app.auth.dependencies import CurrentUser, get_current_user
 from app.auth.finance_access import require_finance_user, require_invoice_mailboxes
 from app.database import (
     bank_connections,
+    expenses,
     invoices,
     job_runs,
     matches,
@@ -28,6 +29,7 @@ from app.database import (
     transactions,
 )
 from app.finance import enable_banking, transaction_sync
+from app.finance.categories import CATEGORIES
 
 log = structlog.get_logger(__name__)
 
@@ -324,3 +326,145 @@ async def list_transactions(
     user: Annotated[CurrentUser, Depends(get_current_user)],
 ) -> list[dict[str, Any]]:
     return await asyncio.to_thread(transactions.list_transactions, user.id)
+
+
+@router.get("/expenses")
+async def list_expenses(
+    month: Annotated[str, Query(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")],
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+    tab: expenses.Tab = "personal",
+    needs_review: bool | None = None,
+) -> dict[str, Any]:
+    first = date.fromisoformat(f"{month}-01")
+    return await asyncio.to_thread(expenses.list_month, user.id, first, tab, needs_review)
+
+
+class ExpenseCorrection(BaseModel):
+    """The owner's choice for these debits; labels are added or removed, not replaced."""
+
+    model_config = ConfigDict(alias_generator=to_camel, extra="forbid")
+
+    ids: list[uuid.UUID] = Field(min_length=1)
+    category: str | None = None
+    add_labels: list[uuid.UUID] = []
+    remove_labels: list[uuid.UUID] = []
+
+    @model_validator(mode="after")
+    def known_category(self) -> Self:
+        if self.category is not None and self.category not in CATEGORIES:
+            raise ValueError(f"Unknown category {self.category!r}.")
+        return self
+
+
+@router.patch("/expenses")
+async def correct_expenses(
+    body: ExpenseCorrection,
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+) -> list[dict[str, Any]]:
+    return await asyncio.to_thread(
+        expenses.correct,
+        user.id,
+        body.ids,
+        category=body.category,
+        add_labels=body.add_labels,
+        remove_labels=body.remove_labels,
+    )
+
+
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+
+
+class NewLabel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Name
+
+
+@router.get("/labels")
+async def list_labels(
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+) -> list[dict[str, str]]:
+    return await asyncio.to_thread(expenses.list_labels, user.id)
+
+
+@router.post("/labels")
+async def create_label(
+    body: NewLabel,
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+) -> dict[str, str]:
+    return await asyncio.to_thread(expenses.create_label, user.id, body.name)
+
+
+class NewTrip(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, extra="forbid")
+
+    name: Name
+    start_date: date
+    end_date: date
+    budget: Decimal | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def ends_after_start(self) -> Self:
+        if self.end_date < self.start_date:
+            raise ValueError("The trip ends before it starts.")
+        return self
+
+
+class TripEdit(BaseModel):
+    """Only the fields sent change; the dates are checked together in the database module."""
+
+    model_config = ConfigDict(alias_generator=to_camel, extra="forbid")
+
+    name: Name | None = None
+    start_date: date | None = None
+    end_date: date | None = None
+    budget: Decimal | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def no_null_required_fields(self) -> Self:
+        for field in ("name", "start_date", "end_date"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be empty.")
+        return self
+
+
+@router.get("/trips")
+async def list_trips(
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+) -> list[dict[str, Any]]:
+    return await asyncio.to_thread(expenses.list_trips, user.id)
+
+
+@router.get("/trips/{trip_id}/expenses")
+async def trip_expenses(
+    trip_id: uuid.UUID,
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+) -> list[dict[str, Any]]:
+    return await asyncio.to_thread(expenses.trip_expenses, user.id, trip_id)
+
+
+@router.post("/trips")
+async def create_trip(
+    body: NewTrip,
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+) -> dict[str, Any]:
+    return await asyncio.to_thread(expenses.create_trip, user.id, body.model_dump())
+
+
+@router.patch("/trips/{trip_id}")
+async def update_trip(
+    trip_id: uuid.UUID,
+    body: TripEdit,
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+) -> dict[str, Any]:
+    return await asyncio.to_thread(
+        expenses.update_trip, user.id, trip_id, body.model_dump(exclude_unset=True)
+    )
+
+
+@router.delete("/trips/{trip_id}", status_code=204)
+async def delete_trip(
+    trip_id: uuid.UUID,
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+) -> None:
+    await asyncio.to_thread(expenses.delete_trip, user.id, trip_id)

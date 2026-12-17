@@ -1,5 +1,6 @@
 import uuid
 from datetime import date, timedelta
+from decimal import Decimal
 from itertools import pairwise
 
 import pytest
@@ -8,6 +9,7 @@ from app.database.models.finance.invoice import InvoiceStatus
 from app.database.models.finance.invoice_match import MatchStatus
 from app.demo.accounts import DemoAccounts
 from app.demo.base_state import build_base_state
+from app.finance.categories import CATEGORIES
 from app.finance.invoice_edits import PAID_BY_INVOICE, PAID_BY_MATCH
 from app.finance.matching import Debit, InvoiceFacts, propose
 
@@ -19,11 +21,12 @@ ACCOUNTS = DemoAccounts(
     wallet_account_id=uuid.uuid4(),
 )
 TO = "demo+1@folio.example"
+USER = uuid.UUID("00000000-0000-0000-0000-0000000000d1")
 REAL_BRANDS = ("REWE", "EDEKA", "Telekom", "Vodafone", "Stadtwerke", "Spreewerk")
 
 
 def _build(today: date = TODAY):
-    return build_base_state(today, ACCOUNTS, to_address=TO)
+    return build_base_state(today, ACCOUNTS, user_id=USER, to_address=TO)
 
 
 def _matched_ids(rows, status: str) -> set[uuid.UUID]:
@@ -87,7 +90,8 @@ def test_base_state_is_realistic() -> None:
         i.payee or "" for i in rows.invoices
     ]
 
-    assert 34 <= len(rows.transactions) <= 40
+    # 34–40 everyday rows plus the six expense examples.
+    assert 40 <= len(rows.transactions) <= 46
     assert sum(1 for tx in rows.transactions if tx.amount > 0) >= 3
     assert not any(
         brand.lower() in name.lower() for brand in REAL_BRANDS for name in names
@@ -269,3 +273,62 @@ def test_base_state_includes_the_everyday_mail() -> None:
     assert {c.email_id for c in rows.mail_chunks} == {e.id for e in rows.mail_emails}
     groups = rows.groups()
     assert groups.index(rows.mail_emails) < groups.index(rows.mail_chunks)
+
+
+def test_every_demo_debit_is_categorized() -> None:
+    rows = _build()
+
+    debits = [tx for tx in rows.transactions if tx.amount < 0]
+    assert all(tx.category in CATEGORIES for tx in debits)
+    assert all(tx.category is None for tx in rows.transactions if tx.amount > 0)
+    assert {tx.category_source for tx in debits} == {"owner", "rule", "trip", "merchant", "ai"}
+    assert any(tx.needs_review for tx in debits)
+
+
+def test_demo_expense_examples_follow_the_rules() -> None:
+    rows = _build()
+    [trip] = rows.trips
+    by_name: dict[str, list] = {}
+    for tx in rows.transactions:
+        by_name.setdefault(tx.counterparty_name, []).append(tx)
+
+    mary = {tx.amount: tx for tx in by_name["Mary Lehmann"]}
+    assert (mary[Decimal("-40.00")].category, mary[Decimal("-40.00")].needs_review) == (
+        "sports",
+        False,
+    )
+    assert (mary[Decimal("-37.50")].category, mary[Decimal("-37.50")].needs_review) == (
+        "sports",
+        True,
+    )
+    assert [tx.category for tx in by_name["TalerPay Europe S.A."]] == ["not_spending"]
+    assert [tx.category for tx in by_name["Alltagskonto"]] == ["not_spending"]
+    in_trip = [
+        tx
+        for tx in rows.transactions
+        if tx.amount < 0 and trip.start_date <= tx.booking_date <= trip.end_date
+    ]
+    assert {tx.counterparty_name for tx in in_trip} >= {"Pensão Azul Lisboa", "Tasca do Bairro"}
+    for tx in in_trip:
+        if tx.category_source not in ("rule", "owner"):
+            assert (tx.category, tx.category_source, tx.trip_id) == ("vacation", "trip", trip.id)
+
+
+def test_owner_corrections_carry_to_the_same_shop() -> None:
+    rows = _build()
+    labels = {label.id: label.name for label in rows.labels}
+    names = {
+        tx_id: sorted(labels[link.label_id] for link in rows.transaction_labels
+                      if link.transaction_id == tx_id)
+        for tx_id in {link.transaction_id for link in rows.transaction_labels}
+    }
+    market = [
+        tx for tx in rows.transactions
+        if tx.counterparty_name == "Frischmarkt Lindenstraße" and tx.category_source != "trip"
+    ]
+
+    assert [tx.category_source for tx in market].count("owner") <= 1
+    assert any(tx.category_source == "merchant" for tx in market)
+    for tx in market:
+        assert tx.category == "regular"
+        assert names.get(tx.id) == ["grocery store"]

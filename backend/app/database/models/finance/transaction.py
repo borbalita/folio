@@ -3,6 +3,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
+    Boolean,
     Date,
     DateTime,
     ForeignKey,
@@ -41,6 +42,16 @@ class Transaction(Base):
     entry_reference: Mapped[str | None] = mapped_column(Text, nullable=True)
     dedup_key: Mapped[str] = mapped_column(Text, nullable=False)
     raw: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    # Debits only; see app.finance.categories. Null until the classifier or the owner sets it.
+    category: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # rule, trip, merchant, ai or owner; owner rows are never reclassified.
+    category_source: Mapped[str | None] = mapped_column(Text, nullable=True)
+    needs_review: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    trip_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("trips.id", ondelete="SET NULL"), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

@@ -26,8 +26,10 @@ from app.database.models.finance.invoice_match import (
     MatchSource,
     MatchStatus,
 )
+from app.database.models.finance.label import Label, TransactionLabel
 from app.database.models.finance.transaction import Transaction
-from app.demo.accounts import DemoAccounts
+from app.database.models.finance.trip import Trip
+from app.demo.accounts import ALLTAG_IBAN, DemoAccounts
 from app.demo.catalogue import VENDORS, demo_iban
 from app.demo.emails import (
     MONTHS,
@@ -36,6 +38,7 @@ from app.demo.emails import (
     draw_invoice,
     invoice_message,
 )
+from app.demo.expense_state import TRIP_END_DAYS_AGO, categorize
 from app.demo.mail_state import build_mail_rows
 from app.demo.news_state import build_news_rows
 from app.finance.invoice_edits import PAID_BY_INVOICE, PAID_BY_MATCH
@@ -79,6 +82,9 @@ SHOPS = (
     "Buchhandlung Seitenwind",
 )
 ONLINE_SHOPS = ("Kiezkiste Versand", "Seitenwind Online", "Ufer Outdoor Shop")
+# PayPal-style payments to the owner's sports coach: whole fives, and one that isn't.
+MARY = "Mary Lehmann"
+TRIP_SPENDS = (("Pensão Azul Lisboa", Decimal("312.00")), ("Tasca do Bairro", Decimal("27.40")))
 # This matched invoice is paid from the wallet: merchant name and invoice number, no IBAN.
 WALLET_VENDOR = "zahnarzt"
 # The suggestion's debit shares only a name token with the payee; no IBAN, no reference.
@@ -91,7 +97,10 @@ class BaseRows:
     emails: list[EmailMessage]
     attachments: list[EmailAttachment]
     invoices: list[Invoice]
+    labels: list[Label]
+    trips: list[Trip]
     transactions: list[Transaction]
+    transaction_labels: list[TransactionLabel]
     matches: list[InvoiceMatch]
     news_emails: list[EmailMessage]
     stories: list[NewsStory]
@@ -110,7 +119,10 @@ class BaseRows:
             self.news_items,
             self.attachments,
             self.invoices,
+            self.labels,
+            self.trips,
             self.transactions,
+            self.transaction_labels,
             self.matches,
         )
 
@@ -282,8 +294,35 @@ def _everyday(ledger: _Ledger, today: date) -> None:
         )
 
 
+def _expense_examples(ledger: _Ledger, today: date) -> None:
+    """Rows the expense rules are for: a wallet top-up, a transfer home, Mary, a trip."""
+    wallet = ledger.accounts.wallet_account_id
+    ledger.add(today - timedelta(days=5), Decimal("-40.00"), MARY, "Training", account_id=wallet)
+    ledger.add(
+        today - timedelta(days=5), Decimal("-40.00"), "TalerPay Europe S.A.", "TalerPay Aufladung"
+    )
+    ledger.add(
+        today - timedelta(days=33), Decimal("-37.50"), MARY, "Training", account_id=wallet
+    )
+    ledger.add(
+        today - timedelta(days=12),
+        Decimal("-200.00"),
+        "Alltagskonto",
+        "Umbuchung",
+        ALLTAG_IBAN,
+    )
+    for offset, (name, price) in enumerate(TRIP_SPENDS):
+        ledger.add(
+            today - timedelta(days=TRIP_END_DAYS_AGO + 2 + offset * 6),
+            -price,
+            name,
+            "Kartenzahlung",
+            account_id=ledger.accounts.card_account_id,
+        )
+
+
 def build_base_state(
-    today: date, accounts: DemoAccounts, *, to_address: str
+    today: date, accounts: DemoAccounts, *, user_id: uuid.UUID, to_address: str
 ) -> BaseRows:
     emails: list[EmailMessage] = []
     attachments: list[EmailAttachment] = []
@@ -358,13 +397,18 @@ def build_base_state(
                 )
             )
     _everyday(ledger, today)
+    _expense_examples(ledger, today)
+    expense_rows = categorize(ledger.rows, accounts, user_id, today)
     news = build_news_rows(today, accounts, to_address=to_address)
     mail = build_mail_rows(today, accounts, to_address=to_address)
     return BaseRows(
         emails,
         attachments,
         invoices,
+        expense_rows.labels,
+        expense_rows.trips,
         ledger.rows,
+        expense_rows.transaction_labels,
         matches,
         news.emails,
         news.stories,

@@ -40,6 +40,8 @@ _ACCOUNTS = (
     _DemoAccountSpec("TalerPay", "demo-wallet", "TalerPay-Konto", None),
 )
 assert tuple(spec.bank for spec in _ACCOUNTS) == DEMO_BANKS
+DEMO_IBANS: tuple[str, ...] = tuple(spec.iban for spec in _ACCOUNTS if spec.iban)
+ALLTAG_IBAN = _ACCOUNTS[1].iban
 
 
 def demo_address(user_id: uuid.UUID) -> str:

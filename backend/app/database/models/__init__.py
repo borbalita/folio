@@ -16,8 +16,10 @@ from app.database.models.finance.bank_account import BankAccount
 from app.database.models.finance.bank_connection import BankConnection
 from app.database.models.finance.invoice import Invoice
 from app.database.models.finance.invoice_match import InvoiceMatch
+from app.database.models.finance.label import Label, TransactionLabel
 from app.database.models.finance.payment_draft import PaymentDraft
 from app.database.models.finance.transaction import Transaction
+from app.database.models.finance.trip import Trip
 from app.database.models.job_run import JobRun
 from app.database.models.memory import UserMemory
 from app.database.models.notification import Notification
@@ -37,6 +39,7 @@ __all__ = [
     "Invoice",
     "InvoiceMatch",
     "JobRun",
+    "Label",
     "Mailbox",
     "MessageCitation",
     "NewsItem",
@@ -46,6 +49,8 @@ __all__ = [
     "PaymentDraft",
     "SourceDocument",
     "Transaction",
+    "TransactionLabel",
+    "Trip",
     "User",
     "UserMemory",
 ]

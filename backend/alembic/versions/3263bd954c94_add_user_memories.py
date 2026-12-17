@@ -1,7 +1,7 @@
 """add user memories
 
 Revision ID: 3263bd954c94
-Revises: 1b1a67f3980a
+Revises: 5f3c1e2a9d47
 Create Date: 2026-12-10 15:55:36.393259
 
 """
@@ -12,7 +12,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = '3263bd954c94'
-down_revision: str | Sequence[str] | None = '1b1a67f3980a'
+down_revision: str | Sequence[str] | None = '5f3c1e2a9d47'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
