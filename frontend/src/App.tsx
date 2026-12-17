@@ -21,6 +21,7 @@ import { TransactionsPage } from '@/pages/finance/TransactionsPage'
 import { NewsDashboard } from '@/pages/news/NewsDashboard'
 import { PrivacyPage } from '@/pages/legal/PrivacyPage'
 import { LoginPage } from '@/pages/login/LoginPage'
+import { MemoriesPage } from '@/pages/memories/MemoriesPage'
 import { NotFoundPage } from '@/pages/not-found/NotFoundPage'
 import { PhonePage } from '@/pages/phone/PhonePage'
 import { AgentPickerPage } from '@/pages/picker/AgentPickerPage'
@@ -35,6 +36,7 @@ export default function App() {
           <Route element={<ProtectedRoute />}>
             <Route element={<MeGate />}>
               <Route path="/" element={<AgentPickerPage />} />
+              <Route path="/memories" element={<MemoriesPage />} />
               <Route
                 path="/documents"
                 element={<ChatPage key="documents" agentName="documents" />}

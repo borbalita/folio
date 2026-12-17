@@ -8,6 +8,7 @@ from pathlib import Path
 from uuid import UUID
 
 from pydantic_ai import Agent, RunContext
+from pydantic_ai.messages import ModelMessage
 
 from app.assistant.deps import DocumentAgentDeps
 from app.assistant.outputs import AgentTurnResult, GroundedAnswer
@@ -17,6 +18,7 @@ from app.assistant.tools import (
     execute_search_filings,
 )
 from app.chat_model import chat_model
+from app.memory.tools import register_memory_tools
 
 INSTRUCTIONS_PATH = Path(__file__).with_name("instructions.md")
 
@@ -48,6 +50,7 @@ def get_agent() -> Agent[DocumentAgentDeps, GroundedAnswer]:
     agent.tool(search_filings)
     agent.tool(read_chunk)
     agent.tool(read_surrounding_chunks)
+    register_memory_tools(agent)
     return agent
 
 
@@ -59,6 +62,7 @@ async def search_filings(
     form: str | None = None,
 ) -> str:
     """Search the SEC 10-K corpus. Optional ticker, fiscal_years, and form narrow the filings."""
+    ctx.deps.read_stored_content = True
     await _emit_status(ctx.deps, looking_through_label(ticker))
     return await asyncio.to_thread(
         execute_search_filings,
@@ -72,6 +76,7 @@ async def search_filings(
 
 async def read_chunk(ctx: RunContext[DocumentAgentDeps], chunk_id: UUID) -> str:
     """Read one retrieved chunk by id."""
+    ctx.deps.read_stored_content = True
     return await asyncio.to_thread(execute_read_chunk, ctx.deps, chunk_id)
 
 
@@ -79,12 +84,17 @@ async def read_surrounding_chunks(
     ctx: RunContext[DocumentAgentDeps], chunk_id: UUID
 ) -> str:
     """Read neighboring chunks around a chunk id in the same filing."""
+    ctx.deps.read_stored_content = True
     return await asyncio.to_thread(execute_read_surrounding_chunks, ctx.deps, chunk_id)
 
 
-async def run_agent(prompt: str, deps: DocumentAgentDeps) -> AgentTurnResult:
+async def run_agent(
+    prompt: str,
+    deps: DocumentAgentDeps,
+    history: list[ModelMessage] | None = None,
+) -> AgentTurnResult:
     agent = get_agent()
-    run = await agent.run(prompt, deps=deps)
+    run = await agent.run(prompt, deps=deps, message_history=history)
     usage = run.usage
     return AgentTurnResult(
         answer=run.output,

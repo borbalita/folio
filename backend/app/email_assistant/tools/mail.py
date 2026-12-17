@@ -27,6 +27,7 @@ async def search_emails(
     mailbox: str | None = None,
 ) -> str:
     """Search the user's mail. Optional since, until, label, sender, and mailbox."""
+    ctx.deps.read_stored_content = True
     await emit_status(ctx.deps, SEARCHING_MAIL)
     return await asyncio.to_thread(
         execute_search_emails,

@@ -34,8 +34,11 @@ class _Agent:
         self.prompt = ""
         self.citations = citations
 
-    async def run(self, prompt: str, deps: object) -> SimpleNamespace:
+    async def run(
+        self, prompt: str, deps: object, message_history: list | None = None
+    ) -> SimpleNamespace:
         self.prompt = prompt
+        self.history = message_history
         execute_search_emails(deps, "rent")  # type: ignore[arg-type]
         return SimpleNamespace(
             output=EmailAnswer(
@@ -46,7 +49,9 @@ class _Agent:
         )
 
 
-def _patch(monkeypatch: pytest.MonkeyPatch, agent: _Agent) -> list[dict]:
+def _patch(
+    monkeypatch: pytest.MonkeyPatch, agent: _Agent, history_rows: list[dict]
+) -> list[dict]:
     stored: list[dict] = []
     monkeypatch.setattr("app.email_assistant.agent.get_agent", lambda: agent)
     monkeypatch.setattr(mailboxes, "active_mailbox_ids", lambda user_id: [uuid.uuid4()])
@@ -66,6 +71,7 @@ def _patch(monkeypatch: pytest.MonkeyPatch, agent: _Agent) -> list[dict]:
         ],
     )
     monkeypatch.setattr(chats, "ensure_user", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(chats, "list_messages", lambda thread_id: history_rows)
     monkeypatch.setattr(
         chats,
         "append_messages",
@@ -83,10 +89,12 @@ def _patch(monkeypatch: pytest.MonkeyPatch, agent: _Agent) -> list[dict]:
 
 
 def _run(
-    monkeypatch: pytest.MonkeyPatch, citations: list[EmailCitationRef]
+    monkeypatch: pytest.MonkeyPatch,
+    citations: list[EmailCitationRef],
+    history_rows: list[dict] | None = None,
 ) -> tuple[str, list[dict], _Agent]:
     agent = _Agent(citations)
-    stored = _patch(monkeypatch, agent)
+    stored = _patch(monkeypatch, agent, history_rows or [])
 
     async def _collect() -> str:
         frames: list[str] = []
@@ -138,3 +146,39 @@ def _streamed_text(body: str) -> str:
         if line.startswith("data: {") and '"text-delta"' in line
     ]
     return "".join(deltas)
+
+
+def test_the_date_prefix_is_on_the_current_prompt_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    history_rows = [
+        {
+            "id": str(uuid.uuid4()),
+            "role": "user",
+            "message": {"role": "user", "content": "Any mail from the landlord?"},
+            "sequenceNumber": 0,
+            "createdAt": "2026-09-05T10:00:00Z",
+        },
+        {
+            "id": str(uuid.uuid4()),
+            "role": "assistant",
+            "message": {
+                "role": "assistant",
+                "content": "Yes, about September rent.",
+                "parts": [{"type": "text", "text": "Yes, about September rent."}],
+            },
+            "sequenceNumber": 1,
+            "createdAt": "2026-09-05T10:00:01Z",
+        },
+    ]
+
+    _, _, agent = _run(
+        monkeypatch,
+        [EmailCitationRef(chunk_id=SEEN, citation_index=1, excerpt="Rent")],
+        history_rows,
+    )
+
+    assert agent.prompt.startswith("Today is ")
+    assert agent.prompt.endswith("When is rent due?")
+    sent = [part.content for message in agent.history for part in message.parts]
+    assert sent == ["Any mail from the landlord?", "Yes, about September rent."]

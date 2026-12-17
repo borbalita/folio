@@ -334,6 +334,18 @@ export interface DemoNewsSummaryResult {
   headline: string
 }
 
+/** The four chat agents; a memory tagged with one reaches only that agent. */
+export type MemoryAgent = 'documents' | 'email' | 'news' | 'finance'
+
+/** Something the owner asked the agents to remember; `agent` null means every agent. */
+export interface Memory {
+  id: string
+  content: string
+  agent: MemoryAgent | null
+  createdAt: string
+  updatedAt: string
+}
+
 /** Product-level API calls. Auth and error handling live in the http client. */
 export const api = {
   getMe: () => http.get<Me>('/me'),
@@ -446,6 +458,16 @@ export const api = {
 
   sendDemoNewsSummary: () =>
     http.post<DemoNewsSummaryResult>('/finance/demo/news-summary', undefined, { timeoutMs: 60_000 }),
+
+  listMemories: () => http.get<Memory[]>('/memories'),
+
+  createMemory: (content: string, agent: MemoryAgent | null) =>
+    http.post<Memory>('/memories', { content, agent }),
+
+  updateMemory: (id: string, edit: { content?: string; agent?: MemoryAgent | null }) =>
+    http.patch<Memory>(`/memories/${id}`, edit),
+
+  deleteMemory: (id: string) => http.delete<void>(`/memories/${id}`),
 
   resetDemo: () => http.post<Record<string, number>>('/finance/demo/reset', undefined, { timeoutMs: 60_000 }),
 }

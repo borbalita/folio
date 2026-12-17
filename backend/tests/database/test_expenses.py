@@ -276,3 +276,22 @@ def test_trip_without_budget_has_spend_and_no_budget() -> None:
 
     assert listed["spent"] == "0.00"
     assert listed["budget"] is None
+
+
+def test_proposals_never_overwrite_a_correction_saved_meanwhile(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    kept, corrected = uuid.uuid4(), uuid.uuid4()
+    session = MagicMock()
+    monkeypatch.setattr(expenses, "_seeded_labels", lambda session, user_id: [])
+    # The owner corrected the second row while the model was answering.
+    session.execute.return_value.scalar.side_effect = [kept, None]
+    proposal = Proposal("regular", "ai")
+
+    expenses.write_proposals(session, USER, {kept: proposal, corrected: proposal})
+
+    updates = [sql(call.args[0]) for call in session.execute.call_args_list[:2]]
+    assert all("transactions.category_source IS DISTINCT FROM 'owner'" in u for u in updates)
+    removed = sql(session.execute.call_args_list[2].args[0])
+    assert str(kept) in removed
+    assert str(corrected) not in removed

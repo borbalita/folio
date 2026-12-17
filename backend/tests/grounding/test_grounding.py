@@ -15,7 +15,9 @@ from app.grounding import (
     EmailGrounder,
     Grounder,
     GroundingError,
+    NewsGrounder,
 )
+from app.news_assistant.outputs import NewsAnswer
 
 A = UUID("00000000-0000-0000-0000-00000000000a")
 B = UUID("00000000-0000-0000-0000-00000000000b")
@@ -127,3 +129,36 @@ def test_email_answers_talk_about_mail() -> None:
 
     assert "10-K" in documents
     assert "mail" in email
+
+
+@pytest.mark.parametrize(("grounder", "answer"), _cases(citations=[]))
+def test_an_uncited_answer_passes_when_the_turn_changed_a_memory(
+    grounder: Grounder, answer: GroundedAnswer | EmailAnswer
+) -> None:
+    grounder.validate(answer, set(), memory_changed=True)
+
+
+@pytest.mark.parametrize(("grounder", "answer"), _cases(citations=[]))
+def test_an_uncited_answer_is_still_refused_without_a_memory_change(
+    grounder: Grounder, answer: GroundedAnswer | EmailAnswer
+) -> None:
+    with pytest.raises(GroundingError) as exc_info:
+        grounder.validate(answer, set(), memory_changed=False)
+    assert exc_info.value.code == MISSING_CITATIONS
+
+
+@pytest.mark.parametrize(("grounder", "answer"), _cases())
+def test_a_memory_change_does_not_excuse_an_unknown_citation(
+    grounder: Grounder, answer: GroundedAnswer | EmailAnswer
+) -> None:
+    with pytest.raises(GroundingError) as exc_info:
+        grounder.validate(answer, {B}, memory_changed=True)
+    assert exc_info.value.code == UNKNOWN_CHUNK
+
+
+def test_a_news_answer_passes_uncited_when_the_turn_changed_a_memory() -> None:
+    answer = NewsAnswer(answer="Saved.", citations=[], insufficient_evidence=False)
+
+    NewsGrounder().validate(answer, set(), memory_changed=True)
+    with pytest.raises(GroundingError):
+        NewsGrounder().validate(answer, set())

@@ -125,12 +125,14 @@ async def list_invoices(
     ctx: RunContext[FinanceAgentDeps], status: InvoiceStatus | None = None
 ) -> str:
     """The owner's invoices, newest first; optionally only open, needs_info or paid."""
+    ctx.deps.read_stored_content = True
     await _status(ctx.deps)
     return await asyncio.to_thread(execute_list_invoices, ctx.deps, status)
 
 
 async def get_invoice(ctx: RunContext[FinanceAgentDeps], invoice_id: UUID) -> str:
     """One invoice by id, with its IBAN."""
+    ctx.deps.read_stored_content = True
     await _status(ctx.deps)
     return await asyncio.to_thread(execute_get_invoice, ctx.deps, invoice_id)
 
@@ -143,6 +145,7 @@ async def search_transactions(
     limit: int = 20,
 ) -> str:
     """Bank transactions, newest first; text matches counterparty or remittance."""
+    ctx.deps.read_stored_content = True
     await _status(ctx.deps)
     return await asyncio.to_thread(
         execute_search_transactions, ctx.deps, text, since, until, min(limit, 100)
@@ -151,11 +154,13 @@ async def search_transactions(
 
 async def list_accounts(ctx: RunContext[FinanceAgentDeps]) -> str:
     """The connected banks and how long their access lasts."""
+    ctx.deps.read_stored_content = True
     await _status(ctx.deps)
     return await asyncio.to_thread(execute_list_accounts, ctx.deps)
 
 
 async def prepare_payments(ctx: RunContext[FinanceAgentDeps], invoice_ids: list[UUID]) -> str:
     """Prepare payment drafts for these invoices. The owner approves each one; this doesn't."""
+    ctx.deps.read_stored_content = True
     await _status(ctx.deps)
     return await asyncio.to_thread(execute_prepare_payments, ctx.deps, invoice_ids)

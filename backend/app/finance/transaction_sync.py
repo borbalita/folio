@@ -71,7 +71,8 @@ async def sync_all(
     counts["notices"] = send_due_notices(user_id, now)
     # Also after a partial failure: what was stored may pay an open invoice.
     counts.update(matches.match_for_user(user_id, now))
-    counts["classified"] = expenses.classify_new(user_id)
+    # In a thread: the model call inside uses run_sync, which refuses a running event loop.
+    counts["classified"] = await asyncio.to_thread(expenses.classify_new, user_id)
     if failures:
         raise BankSyncFailed("; ".join(failures))
     return counts

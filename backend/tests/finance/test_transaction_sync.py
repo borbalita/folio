@@ -459,3 +459,24 @@ def test_matching_and_classifying_run_even_when_a_bank_fails(
 
     assert matched == [USER_ID]
     assert classified == [USER_ID]
+
+
+def test_classifying_runs_outside_the_event_loop(store, pages, monkeypatch) -> None:
+    # The model call inside uses run_sync, which fails in a running event loop.
+    loops: list[bool] = []
+
+    def classify_new(user_id: uuid.UUID) -> int:
+        try:
+            asyncio.get_running_loop()
+            loops.append(True)
+        except RuntimeError:
+            loops.append(False)
+        return 0
+
+    monkeypatch.setattr(expenses, "classify_new", classify_new)
+    targets(monkeypatch, [N26])
+    pages["n26-uid"] = [[entry("a")]]
+
+    run()
+
+    assert loops == [False]

@@ -1,6 +1,6 @@
 import { FileText, Mail, Newspaper, Phone, Wallet, type LucideIcon } from 'lucide-react'
 
-import type { AgentName } from '@/lib/api'
+import type { AgentName, MemoryAgent } from '@/lib/api'
 
 export interface AgentInfo {
   name: AgentName
@@ -73,4 +73,9 @@ export const AGENTS: Record<AgentName, AgentInfo> = {
     hasThreads: false,
     icon: Phone,
   },
+}
+
+/** "All" for a memory every agent sees, else the one agent's title. */
+export function memoryTagLabel(agent: MemoryAgent | null): string {
+  return agent === null ? 'All' : AGENTS[agent].title
 }

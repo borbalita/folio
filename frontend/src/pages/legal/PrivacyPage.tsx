@@ -34,7 +34,7 @@ export function PrivacyPage() {
       <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 pt-4 pb-16 text-sm leading-relaxed sm:px-6">
         <div className="flex flex-col gap-1">
           <h1 className="font-heading text-2xl font-semibold tracking-tight">Privacy</h1>
-          <p className="text-muted-foreground">Last updated: 10 December 2026</p>
+          <p className="text-muted-foreground">Last updated: 17 December 2026</p>
         </div>
 
         <Section title="1. Controller">
@@ -74,6 +74,15 @@ export function PrivacyPage() {
             chat like typed ones; the audio is not stored by Borbfolio.
           </p>
           <p>
+            The chats remember. With each new message, the earlier messages of the same
+            chat go to OpenAI too, so a follow-up question makes sense. When you ask an
+            assistant to remember something, or click Save on a memory it suggests, that
+            short note is stored in Supabase and sent to OpenAI with every chat message, so
+            every assistant (or the one it is tagged for) can use it. Nothing is remembered
+            unless you ask or click Save. You can see, edit and delete every memory on the
+            Memories page (/memories), and they are deleted together with the account.
+          </p>
+          <p>
             Emails in my mailbox naturally contain the names and addresses of the people and
             companies who wrote to me. They are stored only so that I can search my own mail
             and keep track of my own invoices, and are never used for anything else.
@@ -106,9 +115,9 @@ export function PrivacyPage() {
           <ul className="flex list-disc flex-col gap-1.5 pl-5">
             <li>
               <span className="font-medium">Supabase</span>: the database that stores my
-              emails, invoices, transactions and chats, and the sign-in service. With my
-              transactions it keeps the expense category and labels I or the app give each
-              one, and the trips I enter (name and dates).
+              emails, invoices, transactions, chats and saved memories, and the sign-in
+              service. With my transactions it keeps the expense category and labels I or the
+              app give each one, and the trips I enter (name and dates).
             </li>
             <li>
               <span className="font-medium">Yahoo</span>: my mailbox, read over IMAP.
@@ -120,7 +129,8 @@ export function PrivacyPage() {
             </li>
             <li>
               <span className="font-medium">OpenAI</span>: answers questions in the chats,
-              extracts payment data from invoices and news items from newsletters, writes
+              receiving the earlier messages of that chat and your saved memories with each
+              question, extracts payment data from invoices and news items from newsletters, writes
               plain explanations of news stories from the newsletters, marks security
               stories from their titles and blurbs, and creates search embeddings. Questions
               in the news chat may also go to OpenAI's web search, to look up details the

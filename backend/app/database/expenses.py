@@ -126,24 +126,32 @@ def write_proposals(
     if not proposals:
         return
     label_ids = {label.name: label.id for label in _seeded_labels(session, user_id)}
+    written: list[uuid.UUID] = []
     for transaction_id, proposal in proposals.items():
-        session.execute(
+        # The owner may have corrected the row while the model was answering.
+        found = session.execute(
             update(Transaction)
-            .where(Transaction.id == transaction_id)
+            .where(
+                Transaction.id == transaction_id,
+                Transaction.category_source.is_distinct_from(OWNER),
+            )
             .values(
                 category=proposal.category,
                 category_source=proposal.source,
                 needs_review=proposal.needs_review,
                 trip_id=proposal.trip_id,
             )
-        )
-    session.execute(
-        delete(TransactionLabel).where(TransactionLabel.transaction_id.in_(list(proposals)))
-    )
+            .returning(Transaction.id)
+        ).scalar()
+        if found is not None:
+            written.append(transaction_id)
+    if not written:
+        return
+    session.execute(delete(TransactionLabel).where(TransactionLabel.transaction_id.in_(written)))
     links = [
         {"transaction_id": transaction_id, "label_id": label_ids[name]}
-        for transaction_id, proposal in proposals.items()
-        for name in proposal.labels
+        for transaction_id in written
+        for name in proposals[transaction_id].labels
         if name in label_ids
     ]
     if links:

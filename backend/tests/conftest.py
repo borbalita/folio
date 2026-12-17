@@ -30,6 +30,12 @@ TEST_USER_ID = uuid.UUID("00000000-0000-0000-0000-000000000001")
 TEST_THREAD_ID = uuid.UUID("00000000-0000-0000-0000-000000000002")
 
 
+@pytest.fixture(autouse=True)
+def no_stored_memories(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Chat turns load the owner's memories; tests that need some patch this again."""
+    monkeypatch.setattr("app.chat.orchestrator.list_memories", lambda *_args: [])
+
+
 @pytest.fixture
 def current_user() -> CurrentUser:
     return CurrentUser(id=TEST_USER_ID, email="test@example.com")

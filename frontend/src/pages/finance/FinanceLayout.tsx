@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 
 import { AgentIcon } from '@/components/AgentIcon'
+import { MemoriesLink } from '@/components/MemoriesLink'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { Button } from '@/components/ui/button'
 import { AGENTS } from '@/lib/agents'
@@ -75,17 +76,20 @@ export function FinanceLayout() {
             </NavLink>
           ))}
         </nav>
-        <div className="flex gap-2 border-t border-sidebar-border p-3">
-          <Button
-            variant="outline"
-            className="flex-1"
-            onClick={() => {
-              void signOut()
-            }}
-          >
-            Sign out
-          </Button>
-          <ThemeToggle />
+        <div className="flex flex-col gap-2 border-t border-sidebar-border p-3">
+          <MemoriesLink />
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              className="flex-1"
+              onClick={() => {
+                void signOut()
+              }}
+            >
+              Sign out
+            </Button>
+            <ThemeToggle />
+          </div>
         </div>
       </aside>
       <main
