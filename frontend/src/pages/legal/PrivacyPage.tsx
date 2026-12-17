@@ -67,6 +67,13 @@ export function PrivacyPage() {
             Borbfolio does not store the recording.
           </p>
           <p>
+            The demo account can also switch a chat to conversation mode: you talk, the
+            assistant answers in the chat as usual, and the answer is read out loud. While it is
+            on, the microphone stays open and your voice goes to OpenAI to be turned into text;
+            the answers go back to OpenAI to be spoken. Your spoken questions are saved in the
+            chat like typed ones; the audio is not stored by Borbfolio.
+          </p>
+          <p>
             The chats remember. With each new message, the earlier messages of the same
             chat go to OpenAI too, so a follow-up question makes sense. When you ask an
             assistant to remember something, or click Save on a memory it suggests, that
@@ -132,7 +139,9 @@ export function PrivacyPage() {
               writes out what the persona says. That transcript is shown only on your screen;
               Borbfolio stores neither the audio nor the transcript. When you dictate in a
               chat, the recording passes through Borbfolio's server to OpenAI's transcription
-              service and is not kept by Borbfolio. To sort my bank and PayPal expenses into
+              service and is not kept by Borbfolio. In conversation mode, your voice goes from
+              your browser to OpenAI's Realtime service, which transcribes it and reads the
+              chat's answers aloud. To sort my bank and PayPal expenses into
               categories, each expense no rule or earlier correction covers goes to OpenAI with
               its counterparty, payment text, amount, currency, date, bank and account name; never the
               IBAN.
