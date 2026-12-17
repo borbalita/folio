@@ -139,6 +139,7 @@ def _patch_stream_deps(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
         lambda thread_id, user_id: {"id": str(thread_id), "title": "Test"},
     )
     monkeypatch.setattr(chats, "ensure_user", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(chats, "list_messages", lambda thread_id: [])
     append = MagicMock()
     monkeypatch.setattr(chats, "append_messages", append)
     return append
@@ -150,7 +151,7 @@ def test_chat_stream_agent_failure_is_sse_error(
 ) -> None:
     append = _patch_stream_deps(monkeypatch)
 
-    async def boom(prompt: str, deps: object) -> None:
+    async def boom(prompt: str, deps: object, history: object) -> None:
         raise ModelHTTPError(
             status_code=429, model_name="gpt-5.5", body={"message": "no credits"}
         )
@@ -178,7 +179,7 @@ def test_chat_stream_unexpected_is_sse_error(
 ) -> None:
     append = _patch_stream_deps(monkeypatch)
 
-    async def boom(prompt: str, deps: object) -> None:
+    async def boom(prompt: str, deps: object, history: object) -> None:
         raise RuntimeError("secret boom")
 
     monkeypatch.setattr("app.chat.orchestrator.run_agent", boom)

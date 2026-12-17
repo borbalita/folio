@@ -38,10 +38,11 @@ The mailbox agent: Yahoo ingest, labels, newsletter stories, and chat over that 
 
 ## 04-memory
 
-Shared by both agents: thread history sent to the model, and long-term memories the user can see and delete.
+Shared by all four chat agents: thread history sent to the model, and long-term memories the user can see and delete.
 
-- [Spec](04-memory/spec.md)
-- `04-memory/overview.md` is written when that build is done.
+- [Plans](04-memory/plans/README.md)
+- [Sept 2026 draft spec](04-memory/spec.md) (superseded by plan 001)
+- [Overview](04-memory/overview.md)
 
 ## 05-finance
 

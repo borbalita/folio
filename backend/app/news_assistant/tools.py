@@ -35,6 +35,7 @@ async def list_big_news(
     ctx: RunContext[NewsAgentDeps], since: date | None = None, until: date | None = None
 ) -> str:
     """Big stories (covered by both newsletters), ranked. Without dates: the last 7 days."""
+    ctx.deps.read_stored_content = True
     await emit_status(ctx.deps, READING_NEWSLETTERS)
     return await asyncio.to_thread(
         execute_list_big_news, ctx.deps, since=since, until=until
@@ -45,6 +46,7 @@ async def catch_up(
     ctx: RunContext[NewsAgentDeps], since: date | None = None, until: date | None = None
 ) -> str:
     """A briefing: big stories first, then the other stories, ranked. Without dates: the last 7 days."""
+    ctx.deps.read_stored_content = True
     await emit_status(ctx.deps, READING_NEWSLETTERS)
     return await asyncio.to_thread(execute_catch_up, ctx.deps, since=since, until=until)
 
@@ -57,6 +59,7 @@ async def search_news(
     big_only: bool = False,
 ) -> str:
     """Search newsletter items by topic. Optional since, until, and big_only for big stories only."""
+    ctx.deps.read_stored_content = True
     await emit_status(ctx.deps, READING_NEWSLETTERS)
     return await asyncio.to_thread(
         execute_search_news,
@@ -70,6 +73,7 @@ async def search_news(
 
 async def read_story(ctx: RunContext[NewsAgentDeps], item_id: UUID) -> str:
     """The whole newsletter text around one item, with its story named. Use it to explain a story or go deeper."""
+    ctx.deps.read_stored_content = True
     await emit_status(ctx.deps, READING_NEWSLETTERS)
     return await asyncio.to_thread(execute_read_story, ctx.deps, item_id)
 

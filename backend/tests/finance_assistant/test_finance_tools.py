@@ -140,6 +140,11 @@ def test_no_tool_can_approve() -> None:
         "search_transactions",
         "list_accounts",
         "prepare_payments",
+        "remember",
+        "update_memory",
+        "forget",
+        "suggest_memory",
+        "list_memories",
     }
 
 

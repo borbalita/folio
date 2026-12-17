@@ -1,4 +1,4 @@
-"""Return the demo user's Finance to the base state. Run from backend/: uv run python -m app.demo.reset"""
+"""Return the demo user's Finance, AI News and memories to the base state. Run from backend/: uv run python -m app.demo.reset"""
 
 from __future__ import annotations
 
@@ -22,16 +22,23 @@ from app.database.models.finance.bank_connection import BankConnection
 from app.database.models.finance.label import Label
 from app.database.models.finance.transaction import Transaction
 from app.database.models.finance.trip import Trip
+from app.database.models.memory import UserMemory
 from app.database.models.user import User
 from app.demo.accounts import ensure_demo_accounts
 from app.demo.base_state import build_base_state
 from app.logging import configure_logging
 
+# Invented, so /memories isn't empty in a demo: one for every agent, one for finance only.
+DEMO_MEMORIES: tuple[tuple[str, str | None], ...] = (
+    ("I live in Berlin: use Berlin time and amounts in euros.", None),
+    ("Count Stadtwerke invoices as household costs.", "finance"),
+)
+
 
 def reset_demo(
     session: Session, user_id: uuid.UUID, *, email: str, today: date
 ) -> dict[str, int]:
-    """Delete the demo user's Finance and AI News rows and write the base state; the caller commits.
+    """Delete the demo user's Finance, AI News and memory rows and write the base state; the caller commits.
 
     Invoices, matches, payment drafts, attachments and chunks go with their email, and
     chat messages with their thread, through the database's cascades.
@@ -73,17 +80,26 @@ def reset_demo(
             ChatThread.user_id == user_id, ChatThread.agent == "finance"
         )
     )
+    session.execute(delete(UserMemory).where(UserMemory.user_id == user_id))
     rows = build_base_state(today, accounts, user_id=user_id, to_address=email)
     # No relationships are mapped, so the unit of work doesn't know parents from
     # children; flushing one table at a time keeps the foreign keys satisfied.
     for group in rows.groups():
         session.add_all(group)
         session.flush()
+    session.add_all(
+        [
+            UserMemory(user_id=user_id, content=content, agent=agent)
+            for content, agent in DEMO_MEMORIES
+        ]
+    )
+    session.flush()
     return {
         "invoices": len(rows.invoices),
         "transactions": len(rows.transactions),
         "stories": len(rows.stories),
         "mails": len(rows.mail_emails),
+        "memories": len(DEMO_MEMORIES),
     }
 
 

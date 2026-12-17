@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy.dialects import postgresql
 
 from app.config import settings
+from app.database.models.memory import UserMemory
 from app.demo import reset
 from app.demo.accounts import DemoAccounts
 
@@ -60,10 +61,18 @@ def test_reset_deletes_only_the_demo_users_rows() -> None:
 
     reset.reset_demo(session, USER, email="demo@example.com", today=TODAY)
 
-    assert len(session.statements) == 8
-    lock, stories, emails, transactions, labels, trips, connections, threads = (
-        session.statements
-    )
+    assert len(session.statements) == 9
+    (
+        lock,
+        stories,
+        emails,
+        transactions,
+        labels,
+        trips,
+        connections,
+        threads,
+        memories,
+    ) = session.statements
     # A second reset waits for the first, so two base states can't pile up.
     assert lock.startswith("SELECT mailboxes.id")
     assert f"mailboxes.id = '{ACCOUNTS.mailbox_id}'" in lock
@@ -93,6 +102,8 @@ def test_reset_deletes_only_the_demo_users_rows() -> None:
     assert threads.startswith("DELETE FROM chat_threads")
     assert f"chat_threads.user_id = '{USER}'" in threads
     assert "chat_threads.agent = 'finance'" in threads
+    assert memories.startswith("DELETE FROM user_memories")
+    assert f"user_memories.user_id = '{USER}'" in memories
     for statement in session.statements[1:]:
         assert "WHERE" in statement
         # Invoices, matches and drafts go with their email through the cascades.
@@ -207,4 +218,18 @@ def test_reset_flushes_parents_before_children() -> None:
         ["Transaction"],
         ["TransactionLabel"],
         ["InvoiceMatch"],
+        ["UserMemory"],
     ]
+
+
+def test_reset_seeds_one_shared_and_one_finance_memory() -> None:
+    session = _Recorder()
+
+    counts = reset.reset_demo(session, USER, email="demo@example.com", today=TODAY)
+
+    seeded = [row for row in session.added if isinstance(row, UserMemory)]
+    assert counts["memories"] == 2
+    assert sorted((m.agent or "") for m in seeded) == ["", "finance"]
+    for memory in seeded:
+        assert memory.user_id == USER
+        assert 0 < len(memory.content) <= settings.memory_max_chars

@@ -8,12 +8,14 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from pydantic_ai import Agent
+from pydantic_ai.messages import ModelMessage
 
 from app.chat_model import chat_model
 from app.config import settings
 from app.finance_assistant import tools
 from app.finance_assistant.deps import FinanceAgentDeps
 from app.finance_assistant.outputs import FinanceAnswer, FinanceTurnResult
+from app.memory.tools import register_memory_tools
 
 INSTRUCTIONS_PATH = Path(__file__).with_name("instructions.md")
 
@@ -40,11 +42,18 @@ def get_agent() -> Agent[FinanceAgentDeps, FinanceAnswer]:
         tools.prepare_payments,
     ):
         agent.tool(tool)
+    register_memory_tools(agent)
     return agent
 
 
-async def run_finance_agent(prompt: str, deps: FinanceAgentDeps) -> FinanceTurnResult:
-    run = await get_agent().run(finance_prompt(prompt), deps=deps)
+async def run_finance_agent(
+    prompt: str,
+    deps: FinanceAgentDeps,
+    history: list[ModelMessage] | None = None,
+) -> FinanceTurnResult:
+    run = await get_agent().run(
+        finance_prompt(prompt), deps=deps, message_history=history
+    )
     usage = run.usage
     return FinanceTurnResult(
         answer=run.output,

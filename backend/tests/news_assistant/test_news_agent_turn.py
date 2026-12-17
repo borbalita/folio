@@ -51,7 +51,9 @@ class _Agent:
         self.citations = citations
         self.prompts: list[str] = []
 
-    async def run(self, prompt: str, deps: NewsAgentDeps) -> SimpleNamespace:
+    async def run(
+        self, prompt: str, deps: NewsAgentDeps, message_history: list | None = None
+    ) -> SimpleNamespace:
         self.prompts.append(prompt)
         execute_list_big_news(deps)
         return SimpleNamespace(
@@ -88,6 +90,7 @@ def _run(
         ],
     )
     monkeypatch.setattr(chats, "ensure_user", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(chats, "list_messages", lambda thread_id: [])
     monkeypatch.setattr(
         chats,
         "append_messages",
@@ -152,7 +155,9 @@ def test_citing_the_story_id_is_refused_with_news_wording(
 
 
 class _EmptyAgent:
-    async def run(self, prompt: str, deps: NewsAgentDeps) -> SimpleNamespace:
+    async def run(
+        self, prompt: str, deps: NewsAgentDeps, message_history: list | None = None
+    ) -> SimpleNamespace:
         return SimpleNamespace(
             output=NewsAnswer(
                 answer="There were no big stories since Saturday.",
@@ -180,7 +185,9 @@ class _WebAgent:
     def __init__(self, *, answer: str = "From the newsletter and the web.") -> None:
         self.answer = answer
 
-    async def run(self, prompt: str, deps: NewsAgentDeps) -> SimpleNamespace:
+    async def run(
+        self, prompt: str, deps: NewsAgentDeps, message_history: list | None = None
+    ) -> SimpleNamespace:
         execute_list_big_news(deps)
         return SimpleNamespace(
             output=NewsAnswer(

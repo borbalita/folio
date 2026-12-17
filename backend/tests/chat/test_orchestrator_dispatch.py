@@ -48,6 +48,7 @@ def test_email_thread_uses_email_agent(
     monkeypatch.setattr(orchestrator, "run_email_agent", email_agent)
     monkeypatch.setattr(orchestrator, "run_agent", document_agent)
     monkeypatch.setattr(chats, "ensure_user", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(chats, "list_messages", lambda thread_id: [])
 
     text = _collect("email")
 
@@ -64,6 +65,7 @@ def test_document_thread_uses_copilot(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(orchestrator, "run_agent", fail)
     monkeypatch.setattr(chats, "ensure_user", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(chats, "list_messages", lambda thread_id: [])
 
     text = _collect("documents")
 
@@ -88,6 +90,7 @@ def test_finance_thread_uses_finance_agent(
     monkeypatch.setattr(orchestrator, "run_finance_agent", finance_agent)
     monkeypatch.setattr(mailboxes, "invoice_mailbox_ids", lambda user_id: [])
     monkeypatch.setattr(chats, "ensure_user", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(chats, "list_messages", lambda thread_id: [])
 
     text = _collect("finance")
 

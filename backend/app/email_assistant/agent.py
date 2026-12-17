@@ -8,12 +8,14 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from pydantic_ai import Agent
+from pydantic_ai.messages import ModelMessage
 
 from app.chat_model import chat_model
 from app.config import settings
 from app.email_assistant.deps import EmailAgentDeps
 from app.email_assistant.outputs import EmailAnswer, EmailTurnResult
 from app.email_assistant.tools import mail
+from app.memory.tools import register_memory_tools
 
 INSTRUCTIONS_PATH = Path(__file__).with_name("instructions.md")
 
@@ -37,11 +39,18 @@ def get_agent() -> Agent[EmailAgentDeps, EmailAnswer]:
         name="email-assistant",
     )
     agent.tool(mail.search_emails)
+    register_memory_tools(agent)
     return agent
 
 
-async def run_email_agent(prompt: str, deps: EmailAgentDeps) -> EmailTurnResult:
-    run = await get_agent().run(email_prompt(prompt), deps=deps)
+async def run_email_agent(
+    prompt: str,
+    deps: EmailAgentDeps,
+    history: list[ModelMessage] | None = None,
+) -> EmailTurnResult:
+    run = await get_agent().run(
+        email_prompt(prompt), deps=deps, message_history=history
+    )
     usage = run.usage
     return EmailTurnResult(
         answer=run.output,

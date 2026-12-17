@@ -54,7 +54,10 @@ class Grounder:
 
     user_answers: ClassVar[dict[str, str]]
 
-    def validate(self, answer: _Answer, seen_ids: set[UUID]) -> None:
+    def validate(
+        self, answer: _Answer, seen_ids: set[UUID], *, memory_changed: bool = False
+    ) -> None:
+        """memory_changed: the turn saved, changed, removed, suggested or listed memories."""
         if answer.insufficient_evidence:
             if answer.citations:
                 raise GroundingError(
@@ -64,6 +67,10 @@ class Grounder:
             return
 
         if not answer.citations:
+            # Confirming a memory change or reading memories back needs no evidence;
+            # facts in the reply still do.
+            if memory_changed:
+                return
             raise GroundingError(
                 MISSING_CITATIONS,
                 "Answers must cite at least one retrieved passage.",
@@ -137,6 +144,8 @@ class NewsGrounder(Grounder):
         answer: NewsAnswer,
         seen_ids: set[UUID],
         web_urls: Collection[str] = frozenset(),
+        *,
+        memory_changed: bool = False,
     ) -> None:
         had_web_citations = bool(answer.web_citations)
         answer.web_citations = [
@@ -146,7 +155,7 @@ class NewsGrounder(Grounder):
         ]
         # An answer whose only citations were web ones stands even if all were removed.
         if answer.citations or not had_web_citations:
-            super().validate(answer, seen_ids)
+            super().validate(answer, seen_ids, memory_changed=memory_changed)
         if answer.web_citations and answer.insufficient_evidence:
             raise GroundingError(
                 INSUFFICIENT_WITH_CITATIONS,

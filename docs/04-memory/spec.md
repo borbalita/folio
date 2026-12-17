@@ -1,6 +1,6 @@
 # Spec: Conversation history and long-term memory
 
-Status: draft · Owner: — · Last updated: 2026-09-30
+Status: superseded by [plans/001-history-and-memory](plans/001-history-and-memory/README.md) · Last updated: 2026-12-10
 
 ## 1. Summary
 

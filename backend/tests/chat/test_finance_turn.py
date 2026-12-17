@@ -36,7 +36,9 @@ class _Agent:
         self.steps = steps
         self.answer = answer
 
-    async def run(self, prompt: str, deps: object) -> SimpleNamespace:
+    async def run(
+        self, prompt: str, deps: object, message_history: list | None = None
+    ) -> SimpleNamespace:
         for step in self.steps:
             step(deps)
         return SimpleNamespace(output=self.answer, usage=_Usage())
@@ -54,6 +56,7 @@ def stored(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
         mailboxes, "invoice_mailbox_ids", lambda user_id: [uuid.uuid4()]
     )
     monkeypatch.setattr(chats, "ensure_user", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(chats, "list_messages", lambda thread_id: [])
 
     def append(thread_id, messages):
         rows.extend(messages)

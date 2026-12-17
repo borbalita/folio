@@ -5,10 +5,14 @@ import { AssistantMarkdown } from '@/components/chat/AssistantMarkdown'
 import { ChatIcon } from '@/components/chat/ChatIcon'
 import { PendingReply, ReplyError } from '@/components/chat/ChatStatus'
 import { CitationChips } from '@/components/chat/CitationChips'
+import { MemoryNotice } from '@/components/chat/MemoryNotice'
+import { MemorySuggestion } from '@/components/chat/MemorySuggestion'
 import { FinanceChatCard } from '@/components/finance/FinanceChatCard'
 import {
   citationsOf,
   financeCardsOf,
+  memoryChangesOf,
+  memorySuggestionsOf,
   textOf,
   type CopilotUIMessage,
 } from '@/lib/chat-messages'
@@ -58,7 +62,15 @@ export function MessageList({
           const body = textOf(message)
           const citations = citationsOf(message)
           const cards = isUser ? [] : financeCardsOf(message)
-          if (!isUser && body.length === 0 && cards.length === 0) {
+          const memoryChanges = isUser ? [] : memoryChangesOf(message)
+          const suggestions = isUser ? [] : memorySuggestionsOf(message)
+          if (
+            !isUser &&
+            body.length === 0 &&
+            cards.length === 0 &&
+            memoryChanges.length === 0 &&
+            suggestions.length === 0
+          ) {
             return null
           }
           return (
@@ -101,6 +113,18 @@ export function MessageList({
                     {cards.map((card, index) => (
                       <div key={`${card.kind}-${index}`} className="mt-3">
                         <FinanceChatCard card={card} />
+                      </div>
+                    ))}
+                    {memoryChanges.length > 0 ? (
+                      <div className="mt-2 flex flex-col gap-1">
+                        {memoryChanges.map((change, index) => (
+                          <MemoryNotice key={`${change.memoryId}-${index}`} change={change} />
+                        ))}
+                      </div>
+                    ) : null}
+                    {suggestions.map((suggestion, index) => (
+                      <div key={`suggestion-${index}`} className="mt-3">
+                        <MemorySuggestion suggestion={suggestion} />
                       </div>
                     ))}
                   </>
